@@ -87,12 +87,26 @@ function openNpc() {
   save();
 }
 
+function setVow(id) {
+  const v = VOWS[id];
+  if (!v) return RES('');
+  if (S.vow && S.vow.day === S.day) return RES('今日愿已经立过了。明天太阳升起时，可以再选一次。');
+  S.vow = { id, day: S.day };
+  const add = gainBless(6);
+  addLog(`立愿 · ${v.name}`, 'vow');
+  if (UI && UI.renderHUD) UI.renderHUD();
+  return RES(`你没有焚香，只在路边捡起一块石头，放在玛尼堆上。今天你决定：${v.desc}`, [
+    { label: '今日愿', v: v.name }, { label: '福报', v: '+' + add },
+  ]);
+}
+
 function giveAlms(npc) {
   if (S.alms < npc.need) return RES('你的布施值不够。');
   S.alms -= npc.need;
   S.stats.given += npc.need;
   S.stats.givenCount++;
-  const add = gainBless(npc.need * 1.5 + 6);
+  const base = npc.need * 1.5 + 6;
+  const add = gainBless(base * (vowActive('mercy') ? 1.5 : 1));
   unlockNpc(npc.id);
   addLog(`布施 ${npc.need} · ${npc.name}`, 'npc');
   const rewards = [{ label: '福报', v: '+' + add }, { label: '图鉴', v: npc.name }];
@@ -194,11 +208,12 @@ function setMode(id, silent) {
 }
 
 /* ---------- journey ---------- */
-function begin(start) {
+function begin(start, mode) {
   R = buildRoute(start);
   S = newState(start);
   S.settings.sound = UI.soundOn;
   S.settings.speed = 2;
+  if (mode && MODES[mode]) S.mode = mode;
   S.traveling = true;
   S.flags.started = true;
   UI.hideIntro();

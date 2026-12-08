@@ -117,6 +117,7 @@ if (new URLSearchParams(location.search).get('debug') === '1') {
   window.__pilgrim = {
     get S() { return S; },
     get R() { return R; },
-    begin, arrive, save,
+    get VOWS() { return VOWS; },
+    begin, arrive, save, currentDailyKm, gainBless, newDay, UI,
   };
 }

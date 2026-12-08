@@ -81,6 +81,7 @@ const UI = {
   drawerTab: 'items',
   codexTab: 'npc',
   helpOpen: false,
+  startMode: 'walk',
   hudAcc: 0,
   railAcc: 0,
 
@@ -89,6 +90,8 @@ const UI = {
     const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
     bind('btnTravel', () => { if (S) { Sound.resume(); toggleTravel(); } });
     bind('btnMode', () => this.openDrawer('mount'));
+    bind('btnVow', () => this.openVow());
+    bind('vowCard', () => this.openVow());
     bind('btnBag', () => this.openDrawer('bag'));
     bind('btnCodex', () => this.openDrawer('codex'));
     bind('btnShare', () => this.openDrawer('share'));
@@ -110,6 +113,8 @@ const UI = {
     $$('#speedSeg button').forEach(b => {
       b.onclick = () => { if (S) { setSpeed(parseInt(b.dataset.speed, 10)); Sound.resume(); } };
     });
+    const rail = document.getElementById('rail');
+    if (rail) { rail.title = '路书 · 朝圣日记'; rail.onclick = () => this.openDrawer('journal'); }
     document.addEventListener('keydown', e => {
       if (e.code === 'Space') { e.preventDefault(); if (S && !this.helpOpen) { Sound.resume(); toggleTravel(); } }
       if (e.key === 'Escape') {
@@ -148,6 +153,7 @@ const UI = {
     this.renderRail();
     this.updateTravelButton();
     this.updateSpeed();
+    this.renderModal();
   },
 
   renderHUD() {
@@ -157,14 +163,27 @@ const UI = {
       return;
     }
     $('#odoKm').textContent = fmt1(S.km);
-    $('#odoSub').textContent = `${remainingText()} · ${regionName()}`;
+    const hh = Math.floor(((S.hour % 24) + 24) % 24);
+    const mm = Math.floor((((S.hour % 1) + 1) % 1) * 60);
+    const clock = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    const compact = window.innerWidth < 920;
+    $('#odoSub').textContent = compact
+      ? `${fmt0(Math.max(0, S.totalKm - S.km))} km · ${clock} · ${regionName()}`
+      : `${remainingText()} · ${clock} · ${regionName()}`;
     $('#almsVal').textContent = fmt0(S.alms);
     $('#blessVal').textContent = fmt0(S.blessing);
     const wx = WEATHERS[S.weather];
     $('#wxName').textContent = wx.name;
     $('#wxMeta').textContent = `${fmt0(altAt(S.km))}m · ${regionName()}`;
     $('#modeName').textContent = MODES[S.mode].name;
-    $('#modeMeta').textContent = `${fmt1(currentDailyKm())} km/日`;
+    $('#modeMeta').textContent = `${fmt1(currentDailyKm())} km/日 · 换乘`;
+    const vow = S.vow && S.vow.day === S.day ? VOWS[S.vow.id] : null;
+    $('#vowName').textContent = vow ? vow.name : '未立愿';
+    $('#vowMeta').textContent = vow ? vow.short : '点按立愿';
+    const vc = document.getElementById('vowCard');
+    if (vc) vc.classList.toggle('on', !!vow);
+    const vb = document.getElementById('btnVow');
+    if (vb) { vb.classList.toggle('on', !!vow); const lab = vb.querySelector('i'); if (lab) lab.textContent = vow ? vow.one : '立愿'; }
     document.title = `朝圣者之路 · ${fmt1(S.km)} km`;
   },
 
@@ -329,9 +348,9 @@ const UI = {
 
   confirmStart(place, real) {
     const km = hav(place.lat, place.lon, CFG.DEST.lat, CFG.DEST.lon);
-    const walkDays = Math.ceil(km / MODES.walk.kmDay);
-    const bikeDays = Math.ceil(km / MODES.bike.kmDay);
-    const tractorDays = Math.ceil(km / MODES.tractor.kmDay);
+    const selected = MODES[this.startMode] ? this.startMode : 'walk';
+    const sel = MODES[selected];
+    const selDays = Math.ceil(km / sel.kmDay);
     const realKm = real ? hav(real.lat, real.lon, place.lat, place.lon) : 0;
     const note = place.overseas
       ? `你的位置不在国境内，赛博朝圣将从最近的国门「${place.name}」开始。距离按大圆航线计算，实际公路里程会更长。`
@@ -341,35 +360,56 @@ const UI = {
         <div class="intro-kicker" style="margin-bottom:16px">起点确认 · YOUR ORIGIN</div>
         <h2>从这里，走向冈仁波齐</h2>
         <p class="sub">${place.prov ? place.prov + ' · ' : ''}${place.name}${place.overseas ? ' · 最近国门' : ''}${realKm ? ` · 你与此地相距 ${fmt0(realKm)} km` : ''}</p>
+        <div class="mode-pick">
+          <div class="mode-pick-top"><span>选择走法 · HOW YOU MOVE</span><b id="pickModeName">${sel.name} · ${sel.kmDay} km/日</b></div>
+          <div class="mode-grid">
+            ${Object.values(MODES).map(m => `<button class="mode-chip ${m.id === selected ? 'on' : ''}" data-startmode="${m.id}">
+              <i>${m.sigil}</i><b>${m.name}</b><span>${m.kmDay} km/日 · 布施 ${(m.alms * 100).toFixed(0)}%</span>
+            </button>`).join('')}
+          </div>
+        </div>
         <div class="route-card">
           <div class="route-row"><span>起点坐标</span><b>${place.lon.toFixed(2)}°E / ${place.lat.toFixed(2)}°N <em>海拔 ${fmt0(place.alt)} m</em></b></div>
           <div class="route-row"><span>到 ${CFG.DEST.name}</span><b class="hl">${fmt0(km)} km</b></div>
-          <div class="route-row"><span>真实日程 · 徒步</span><b>${walkDays} 天 <em>约 ${Math.round(km / MODES.walk.kmDay * 10) / 10} 个游戏日</em></b></div>
-          <div class="route-row"><span>真实日程 · 自行车</span><b>${bikeDays} 天 <em>若一路顺风</em></b></div>
-          <div class="route-row"><span>真实日程 · 拖拉机</span><b>${tractorDays} 天 <em>如果你弄得到</em></b></div>
+          <div class="route-row"><span>当前日程</span><b id="pickDays">${selDays} 天 <em>${sel.name} · 布施率 ${(sel.alms * 100).toFixed(0)}%</em></b></div>
           <div class="route-row"><span>赛博历法</span><b>1 分钟 = 1 天 <em>可切 2× / 4×</em></b></div>
         </div>
-        <div class="start-note">${note}<br>路上会有风雪、泥石流、狗、断路，也会有温泉、同行者与神山。你不会失败，只会慢一点。</div>
+        <div class="start-note">${note}<br>六种走法从出发起就能换。走得越快，路越短，能遇见的人也越少——没有最优解，只有你想怎么走。</div>
         <div class="start-actions">
           <button class="btn-primary" id="beginBtn">在此启程</button>
           <button class="btn-ghost" id="changeStart">换个起点</button>
         </div>
       </div>
     `);
-    $('#beginBtn').onclick = () => { Sound.setEnabled(this.soundOn); begin(place); };
+    $('#beginBtn').onclick = () => { Sound.setEnabled(this.soundOn); begin(place, this.startMode); };
     $('#changeStart').onclick = () => this.showCityPicker('重新选择你的起点');
+    $$('[data-startmode]').forEach(b => {
+      b.onclick = () => {
+        this.startMode = b.dataset.startmode;
+        $$('[data-startmode]').forEach(x => x.classList.toggle('on', x === b));
+        $('#pickModeName').textContent = `${MODES[this.startMode].name} · ${MODES[this.startMode].kmDay} km/日`;
+        $('#pickDays').innerHTML = `${Math.ceil(km / MODES[this.startMode].kmDay)} 天 <em>${MODES[this.startMode].name} · 布施率 ${(MODES[this.startMode].alms * 100).toFixed(0)}%</em>`;
+      };
+    });
   },
 
   showCityPicker(note) {
-    const sortByKailash = (a, b) => hav(a[3], a[2], CFG.DEST.lat, CFG.DEST.lon) - hav(b[3], b[2], CFG.DEST.lat, CFG.DEST.lon);
-    const cities = CITIES.slice().sort(sortByKailash);
+    const cities = CITIES.slice().sort((a, b) => a[0].localeCompare(b[0], 'zh-Hans-CN'));
+    const provs = Object.keys(PROV_FULL).filter(p => cities.some(c => c[1] === p));
     this.setIntro(`
       <div class="start-panel">
         <div class="intro-kicker" style="margin-bottom:16px">选择起点 · YOUR ORIGIN</div>
         <h2>你从哪座城市出发？</h2>
-        <p class="sub">${note || '选一个最接近你的城市。'}</p>
+        <p class="sub">${note || '搜索你的城市，或先选省份。'} · 共 ${CITIES.length} 个起点</p>
         <div class="city-box">
-          <input class="city-search" id="citySearch" placeholder="搜索城市…">
+          <div class="city-tools">
+            <input class="city-search" id="citySearch" placeholder="搜索城市，例如 长沙 / 喀什 / 漠河…">
+            <b class="city-count" id="cityCount"></b>
+          </div>
+          <div class="prov-chips" id="provChips">
+            <button class="prov-chip on" data-prov="">全部</button>
+            ${provs.map(p => `<button class="prov-chip" data-prov="${p}" title="${PROV_FULL[p]}">${PROV_FULL[p]}</button>`).join('')}
+          </div>
           <div class="city-list" id="cityList"></div>
         </div>
         <div class="start-actions">
@@ -378,11 +418,13 @@ const UI = {
         </div>
       </div>
     `);
+    let prov = '';
     const render = (q = '') => {
-      const list = cities.filter(c => !q || c[0].includes(q) || c[1].includes(q));
+      const list = cities.filter(c => (!prov || c[1] === prov) && (!q || c[0].includes(q) || (PROV_FULL[c[1]] || '').includes(q)));
+      $('#cityCount').textContent = `${list.length} 座`;
       $('#cityList').innerHTML = list.map(c => {
         const km = hav(c[3], c[2], CFG.DEST.lat, CFG.DEST.lon);
-        return `<button class="city-item" data-name="${c[0]}"><b>${c[0]}</b><span>${c[1]} · ${fmt0(km)} km</span></button>`;
+        return `<button class="city-item" data-name="${c[0]}"><b>${c[0]}</b><span>${PROV_FULL[c[1]] || c[1]} · ${fmt0(km)} km</span></button>`;
       }).join('') || '<div class="empty">没有找到这座城。试试别的写法。</div>';
       $$('#cityList .city-item').forEach(b => {
         b.onclick = () => {
@@ -393,6 +435,13 @@ const UI = {
     };
     render();
     $('#citySearch').oninput = e => render(e.target.value.trim());
+    $$('#provChips .prov-chip').forEach(b => {
+      b.onclick = () => {
+        prov = b.dataset.prov;
+        $$('#provChips .prov-chip').forEach(x => x.classList.toggle('on', x === b));
+        render($('#citySearch').value.trim());
+      };
+    });
     $('#backLocate').onclick = () => this.showStartFlow();
     $('#backWelcome').onclick = () => this.showIntro();
   },
@@ -405,6 +454,30 @@ const UI = {
   },
 
   /* ---------- drawer ---------- */
+  openVow() {
+    if (!S) return;
+    if (S.finished) { this.toast('已经抵达', '山在那里，不用再立愿了', 'amber'); return; }
+    if (S.modal) return;
+    if (S.vow && S.vow.day === S.day) {
+      const v = VOWS[S.vow.id];
+      this.toast('今日愿已立', `${v.name} · ${v.desc}`, 'amber');
+      return;
+    }
+    S.modal = {
+      kind: 'vow', kicker: '今日 · 一念', title: '今天，想怎样走？',
+      body: '天亮以后，路还是那条路。但你可以决定，今天把心放在哪里。<br><br>立愿不花布施值。它只作用于今天，明天日出后可以重新选。',
+      wasTraveling: S.traveling,
+      choices: [
+        { label: '慈悲愿', note: '遇见人时，多给一点。', tags: [{ t: '布施福报 +50%', c: 'amber' }], act: () => setVow('mercy') },
+        { label: '精进愿', note: '少停一会儿，多走一段。', tags: [{ t: '日行速度 +12%', c: 'cyan' }], act: () => setVow('diligence') },
+        { label: '静观愿', note: '不急着赶路，把风景看进去。', tags: [{ t: '所有福报 +30%', c: 'mag' }], act: () => setVow('insight') },
+      ],
+      after: null,
+    };
+    this.renderModal();
+    save();
+  },
+
   openDrawer(kind) {
     if (!S) return;
     if (S.modal && S.modal.kind !== 'arrive') return;
@@ -485,16 +558,16 @@ const UI = {
           <div class="item-desc">${m.desc}<br>${m.kmDay} km/日 · 徒步布施率 ${(m.alms * 100).toFixed(0)}%</div>
         </div>
         <div class="item-buy">
-          ${o ? `<span class="owned-mark">${active ? '使用中' : '已结缘'}</span>
+          ${o ? `<span class="owned-mark">${active ? '使用中' : '可换乘'}</span>
                  ${active ? '' : `<button class="buy-btn" data-mode="${m.id}">换乘</button>`}`
               : `<span class="price" style="color:var(--cyan)">${m.cost}</span><button class="buy-btn" style="border-color:var(--cyan-dim);color:var(--cyan)" data-buymode="${m.id}" ${S.alms >= m.cost ? '' : 'disabled'}>结缘</button>`}
         </div>
       </div>`;
     }).join('');
-    return `<div class="codex-count">坐骑 ${Object.keys(S.modes).length} / ${Object.keys(MODES).length} · 布施值 ${fmt0(S.alms)}</div>
+    return `<div class="codex-count">6 种走法已解锁 · 当前 ${MODES[S.mode].name} · 布施值 ${fmt0(S.alms)}</div>
       <div class="tabs"><button id="tabItems">行囊</button><button class="on">坐骑</button></div>
       <div class="item-list">${modes}</div>
-      <div class="empty" style="text-align:left;padding:14px 2px">徒步时布施值增长最快；坐骑越快，路边的人越少。怎么走，是你的选择。</div>`;
+      <div class="empty" style="text-align:left;padding:14px 2px">徒步布施率最高；坐骑越快，路边的人越少。六种走法随时可换，怎么走，是你的选择。</div>`;
   },
 
   bindDrawerBody() {
@@ -551,8 +624,16 @@ const UI = {
       <div class="jstat"><i>剩余</i><b>${fmt0(left)}</b><em>km</em></div>
       <div class="jstat"><i>第几天</i><b>${S.day}</b><em>天</em></div>
     </div>`;
+    const next = R.waypoints.find(w => w.km > S.km + 1) || R.waypoints[R.waypoints.length - 1];
+    const ahead = R.waypoints.filter(w => w.km > S.km + 1).slice(0, 4);
+    const vow = S.vow && S.vow.day === S.day ? VOWS[S.vow.id] : null;
+    const route = `<div class="journal-route">
+      <div class="jr-next"><i>下一站</i><b>${next.name}</b><span>${fmt0(Math.max(0, next.km - S.km))} km · ${fmt0(next.alt)} m</span></div>
+      <div class="jr-ahead">${ahead.map(w => `<span>${w.name}<em>${fmt0(w.km)}km</em></span>`).join('') || '<span>前面就是山了</span>'}</div>
+      <div class="jr-vow">今日愿 · <b>${vow ? vow.name + ' / ' + vow.short : '未立愿'}</b></div>
+    </div>`;
     const items = logs.map(l => `<div class="jitem ${l.kind || ''}"><em>D${l.t}</em><span>${l.text}</span></div>`).join('');
-    return `<div class="codex-count">${logs.length} 条记录 · ${regionName()} · ${S.weather ? (WEATHERS[S.weather]?.name || '') : ''}</div>` + top +
+    return `<div class="codex-count">${logs.length} 条记录 · ${regionName()} · ${S.weather ? (WEATHERS[S.weather]?.name || '') : ''}</div>` + top + route +
       (logs.length ? `<div class="journal-line">${items}</div>`
         : '<div class="empty">日记还是空的。<br>走出去，第一行会自己出现。</div>');
   },
@@ -777,6 +858,7 @@ const UI = {
     let art = '';
     if (m.kind === 'npc') art = `<div class="modal-art"><div class="seal"><span>${S.npc ? S.npc.sigil : '人'}</span></div><div class="art-text">A STRANGER ON THE ROAD</div></div>`;
     if (m.kind === 'event') art = `<div class="modal-art"><div class="seal"><span>${m.kicker.startsWith('无常') ? '无' : '喜'}</span></div><div class="art-text">${m.kicker.startsWith('无常') ? 'IMPERMANENCE' : 'A SMALL MIRACLE'}</div></div>`;
+    if (m.kind === 'vow') art = `<div class="modal-art"><div class="seal"><span>愿</span></div><div class="art-text">A VOW FOR TODAY</div></div>`;
     let choices = '';
     if (!isResult) {
       choices = `<div class="choices">${(m.choices || []).map((c, i) => {
@@ -795,9 +877,10 @@ const UI = {
     const result = isResult ? `<div class="result">${m.body}
         ${(m.rewards && m.rewards.length) ? `<div class="reward">${m.rewards.map(r => `<span>${r.label} <b>${r.v}</b></span>`).join('')}</div>` : ''}
       </div>
-      <div class="modal-foot"><span class="modal-hint">路没有变短，也没有变长。</span><button class="btn-line" id="modalContinue">继续走</button></div>` : '';
+      <div class="modal-foot"><span class="modal-hint">路没有变短，也没有变长。</span><button class="btn-primary" id="modalContinue">继续走</button></div>` : '';
     root.innerHTML = `<div class="overlay" id="modalOverlay">
       <div class="modal" role="dialog" aria-modal="true">
+        ${(isResult || m.kind === 'vow') ? '<button class="modal-close" id="modalClose" aria-label="回到路上">×</button>' : ''}
         <div class="modal-kicker">${isResult ? '后来 · AFTERWARDS' : m.kicker}</div>
         <h2 class="modal-title">${isResult ? (m.from || '后来') : m.title}</h2>
         <div class="modal-body">${isResult ? '' : m.body}</div>
@@ -812,9 +895,19 @@ const UI = {
         const c = m.choices[parseInt(b.dataset.choice, 10)];
         applyChoice(c);
       });
+      if (m.kind === 'vow') {
+        const close = document.getElementById('modalClose');
+        if (close) close.onclick = () => finishModal();
+        const ov = document.getElementById('modalOverlay');
+        if (ov) ov.onclick = e => { if (e.target === ov) finishModal(); };
+      }
     } else {
       const btn = document.getElementById('modalContinue');
       if (btn) btn.onclick = () => finishModal();
+      const close = document.getElementById('modalClose');
+      if (close) close.onclick = () => finishModal();
+      const ov = document.getElementById('modalOverlay');
+      if (ov) ov.onclick = e => { if (e.target === ov) finishModal(); };
     }
     this.updateTravelButton();
   },
