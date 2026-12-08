@@ -1,0 +1,31 @@
+name: Polish README
+
+on:
+  push:
+    paths:
+      - .github/workflows/readme-fix.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update live link and size
+        run: |
+          python3 - <<'PY'
+          p = 'README.md'
+          s = open(p, encoding='utf-8').read()
+          s = s.replace('- **在线试玩**：发布后见仓库 About / Releases', '- **在线试玩**：[wangjie-cyber.github.io/cyber-pilgrimage](https://wangjie-cyber.github.io/cyber-pilgrimage/)')
+          s = s.replace('单文件约 166 KB', '单文件约 188 KB')
+          open(p, 'w', encoding='utf-8').write(s)
+          PY
+          git diff --stat
+          git config user.name "cyber-pilgrim-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add README.md
+          git commit -m "Link live GitHub Pages build" || echo "No changes"
+          git push
