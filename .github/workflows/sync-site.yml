@@ -1,0 +1,32 @@
+name: Sync site
+on:
+  push:
+    paths:
+      - 'SYNC_TRIGGER'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: sync-site
+  cancel-in-progress: true
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Download site bundle
+        run: |
+          curl -L --fail --retry 3 'https://aka.doubaocdn.com/s/YycAScZgsE' -o /tmp/site.zip
+          unzip -o /tmp/site.zip -d .
+          ls -lh index.html
+      - name: Commit and publish
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html README.md DESIGN.md build.py .gitignore LICENSE src docs
+          git commit -m 'deploy: pilgrim upgrade (436 cities, vows, visuals)' || echo 'no changes'
+          git push origin main
+          git push origin main:gh-pages --force
