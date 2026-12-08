@@ -1,0 +1,3769 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#05060c">
+<title>朝圣者之路 · 赛博朝圣</title>
+<meta name="description" content="从你所在的城市出发，徒步或骑着马、牛车、自行车、三轮车、拖拉机，走到世界的中心——冈仁波齐。布施、风雪、泥石流与神山，都在路上。">
+<link rel="preconnect" href="https://miaoda.feishu.cn" crossorigin>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@400;500;600;700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap">
+<style>
+/* ============================================================
+   朝圣者之路 · CYBER PILGRIMAGE
+   A single-file pilgrimage game. No build step, no dependencies.
+   ============================================================ */
+:root{
+  --ink:#eef2f7;
+  --dim:#8c9ab2;
+  --dim2:#5a6780;
+  --cyan:#66f0ff;
+  --cyan-dim:rgba(102,240,255,.28);
+  --mag:#ff63d6;
+  --amber:#ffc46b;
+  --lime:#a8ff8f;
+  --red:#ff6b6b;
+  --line:rgba(102,240,255,.16);
+  --line-soft:rgba(255,255,255,.07);
+  --panel:rgba(9,12,22,.86);
+  --panel-2:rgba(14,18,32,.94);
+  --serif:"Noto Serif SC","Songti SC","STSong","SimSun",serif;
+  --sans:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --mono:"SF Mono","JetBrains Mono","Roboto Mono",ui-monospace,Menlo,monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;margin:0;overflow:hidden;background:#04050a;color:var(--ink);font-family:var(--sans);}
+body{position:fixed;inset:0;width:100%;height:100dvh;overscroll-behavior:none;}
+button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer;}
+input{font-family:inherit;}
+::selection{background:rgba(102,240,255,.3);}
+
+/* ---------- stage ---------- */
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0;}
+.fx{position:fixed;inset:0;pointer-events:none;z-index:1;}
+.fx-scan{
+  position:absolute;inset:0;
+  background:repeating-linear-gradient(to bottom,rgba(255,255,255,.022) 0 1px,transparent 1px 3px);
+  mix-blend-mode:overlay;opacity:.55;
+}
+.fx-vignette{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 46%,transparent 38%,rgba(2,3,8,.55) 78%,rgba(2,3,8,.86) 100%);}
+.fx-grain{
+  position:absolute;inset:-40%;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='0.55'/></svg>");
+  opacity:.045;animation:grain 8s steps(6) infinite;mix-blend-mode:screen;
+}
+@keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-6%,3%)}40%{transform:translate(4%,-5%)}60%{transform:translate(-3%,6%)}80%{transform:translate(5%,2%)}100%{transform:translate(0,0)}}
+
+/* ---------- HUD ---------- */
+.hud{position:fixed;inset:0;z-index:10;pointer-events:none;transition:opacity .5s;}
+body.intro-open .hud,body.intro-open .controls,body.intro-open .rail,body.intro-open .log-feed{opacity:0;visibility:hidden;}
+.hud-scrim{position:absolute;left:0;right:0;top:0;height:190px;background:linear-gradient(to bottom,rgba(3,4,10,.88),rgba(3,4,10,.42) 52%,transparent);}
+.topbar{position:relative;display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:calc(18px + env(safe-area-inset-top)) 26px 0;}
+.brand{display:flex;align-items:center;gap:13px;pointer-events:auto;min-width:190px;}
+.brand-seal{
+  width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;
+  font-family:var(--serif);font-size:21px;font-weight:700;color:var(--cyan);
+  border:1px solid rgba(102,240,255,.42);background:rgba(6,10,18,.7);
+  box-shadow:0 0 22px rgba(102,240,255,.14) inset,0 0 18px rgba(102,240,255,.08);
+  transform:rotate(45deg);position:relative;
+}
+.brand-seal span{transform:rotate(-45deg);display:block;}
+.brand h1{margin:0;font-family:var(--serif);font-size:19px;font-weight:700;letter-spacing:.22em;color:#f2f5fa;text-shadow:0 0 24px rgba(102,240,255,.25);}
+.brand p{margin:5px 0 0;font-family:var(--mono);font-size:8.5px;letter-spacing:.32em;color:var(--dim2);}
+.odo{position:absolute;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);text-align:center;pointer-events:none;}
+.odo-line{display:flex;align-items:baseline;justify-content:center;gap:8px;}
+.odo-line b{font-family:var(--mono);font-size:40px;font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:#f7fbff;text-shadow:0 0 30px rgba(102,240,255,.4),0 2px 0 rgba(0,0,0,.4);line-height:1;}
+.odo-unit{font-family:var(--mono);font-size:10px;letter-spacing:.26em;color:var(--cyan);opacity:.75;}
+.odo-sub{margin-top:7px;font-family:var(--mono);font-size:10px;letter-spacing:.08em;color:var(--dim);}
+.wallet{display:flex;align-items:center;gap:8px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end;}
+.chip{display:flex;align-items:center;gap:8px;padding:6px 11px 6px 6px;border:1px solid var(--line);background:rgba(8,11,20,.72);backdrop-filter:blur(8px);border-radius:3px;}
+.chip-seal{width:22px;height:22px;display:grid;place-items:center;font-family:var(--serif);font-size:12px;color:var(--cyan);border:1px solid rgba(102,240,255,.22);background:rgba(102,240,255,.05);}
+.chip-seal.mag{color:var(--mag);border-color:rgba(255,99,214,.25);background:rgba(255,99,214,.05);}
+.chip-body{display:flex;flex-direction:column;line-height:1.05;}
+.chip-body b{font-family:var(--mono);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;}
+.chip-body i{font-style:normal;font-size:8px;letter-spacing:.2em;color:var(--dim2);margin-top:3px;}
+.icon-btn{width:32px;height:32px;display:grid;place-items:center;border:1px solid var(--line-soft);color:var(--dim);font-family:var(--mono);font-size:12px;border-radius:2px;transition:.2s;}
+.icon-btn:hover{color:var(--cyan);border-color:var(--cyan-dim);}
+.icon-btn.off{color:var(--dim2);text-decoration:line-through;}
+
+/* left mini cards */
+.side-left{position:absolute;left:26px;top:calc(96px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px;width:148px;}
+.mini-card{border-left:2px solid rgba(102,240,255,.34);padding:7px 0 7px 10px;background:linear-gradient(to right,rgba(6,9,17,.62),transparent);}
+.mini-label{display:block;font-family:var(--mono);font-size:8px;letter-spacing:.3em;color:var(--dim2);margin-bottom:4px;}
+.mini-main{display:flex;align-items:baseline;gap:8px;}
+.mini-main b{font-family:var(--serif);font-size:15px;font-weight:600;letter-spacing:.08em;}
+.mini-main i{font-style:normal;font-family:var(--mono);font-size:9px;color:var(--dim);letter-spacing:.04em;}
+.mini-card.wx{border-left-color:rgba(255,196,107,.4);}
+.mini-card.mode{border-left-color:rgba(255,99,214,.34);}
+
+/* log */
+.log-feed{position:absolute;left:26px;bottom:calc(122px + env(safe-area-inset-bottom));width:min(380px,42vw);display:flex;flex-direction:column;gap:7px;pointer-events:none;}
+.log-item{font-size:11.5px;line-height:1.6;color:rgba(214,222,235,.72);display:flex;gap:8px;padding-left:10px;border-left:1px solid rgba(255,255,255,.08);animation:logIn .5s ease both;}
+.log-item em{font-style:normal;font-family:var(--mono);font-size:9px;color:var(--cyan);opacity:.8;flex:0 0 auto;padding-top:2px;}
+.log-item:nth-child(1){opacity:1}.log-item:nth-child(2){opacity:.72}.log-item:nth-child(3){opacity:.42}.log-item:nth-child(4){display:none}
+@keyframes logIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* rail */
+.rail{position:fixed;right:24px;top:calc(132px + env(safe-area-inset-top));bottom:calc(168px + env(safe-area-inset-bottom));width:132px;z-index:9;pointer-events:none;display:flex;flex-direction:column;}
+.rail-head{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--mono);font-size:8px;letter-spacing:.24em;color:var(--dim2);}
+.rail-head b{font-size:11px;color:var(--cyan);letter-spacing:.06em;}
+.rail-track{position:relative;flex:1;margin-top:10px;border-right:1px solid rgba(255,255,255,.07);}
+.rail-fill{position:absolute;right:-1px;top:0;width:1px;height:0%;background:linear-gradient(to bottom,transparent,var(--cyan));box-shadow:0 0 10px rgba(102,240,255,.6);transition:height .3s linear;}
+.rail-dots{position:absolute;inset:0;}
+.rail-dot{position:absolute;right:-3px;width:5px;height:5px;border-radius:50%;background:#2a3448;transform:translateY(-50%);}
+.rail-dot.done{background:var(--cyan);box-shadow:0 0 8px rgba(102,240,255,.7);}
+.rail-dot span{position:absolute;right:12px;top:50%;transform:translateY(-50%);white-space:nowrap;font-size:9px;color:var(--dim2);letter-spacing:.04em;}
+.rail-dot.done span{color:var(--dim);}
+.rail-now{position:absolute;right:-6px;width:11px;height:11px;border-radius:50%;border:1px solid var(--cyan);transform:translateY(-50%);box-shadow:0 0 14px rgba(102,240,255,.7);background:rgba(6,10,18,.9);}
+.rail-now::after{content:"";position:absolute;inset:2px;border-radius:50%;background:var(--cyan);}
+.rail-next{margin-top:9px;text-align:right;font-family:var(--mono);font-size:9px;line-height:1.5;color:var(--dim);}
+.rail-next b{display:block;font-family:var(--serif);font-size:11px;color:#cbd6e8;font-weight:500;letter-spacing:.08em;}
+
+/* controls */
+.controls{position:fixed;left:0;right:0;bottom:0;z-index:12;padding:0 22px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:12px;background:linear-gradient(to top,rgba(3,4,10,.92) 18%,rgba(3,4,10,.5) 62%,transparent);pointer-events:none;}
+.controls-main{display:flex;align-items:center;gap:12px;pointer-events:auto;}
+.travel-btn{
+  position:relative;width:290px;height:58px;display:flex;align-items:center;justify-content:center;gap:12px;
+  border:1px solid rgba(102,240,255,.46);border-radius:2px;
+  background:linear-gradient(180deg,rgba(102,240,255,.16),rgba(30,60,90,.12));
+  box-shadow:0 0 30px rgba(102,240,255,.14),inset 0 0 24px rgba(102,240,255,.06);
+  transition:.2s;overflow:hidden;
+}
+.travel-btn::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(102,240,255,.16),transparent);transform:translateX(-100%);animation:sweep 3.4s ease-in-out infinite;}
+@keyframes sweep{0%{transform:translateX(-100%)}55%{transform:translateX(100%)}100%{transform:translateX(100%)}}
+.travel-btn:hover{border-color:rgba(102,240,255,.8);box-shadow:0 0 40px rgba(102,240,255,.24),inset 0 0 30px rgba(102,240,255,.1);}
+.travel-btn .tb-text{display:flex;flex-direction:column;align-items:center;line-height:1.1;}
+.travel-btn b{font-family:var(--serif);font-size:17px;font-weight:600;letter-spacing:.16em;}
+.travel-btn i{font-style:normal;font-family:var(--mono);font-size:7.5px;letter-spacing:.3em;color:var(--cyan);opacity:.7;margin-top:4px;}
+.travel-btn.walking{border-color:rgba(168,255,143,.5);box-shadow:0 0 34px rgba(168,255,143,.16),inset 0 0 30px rgba(168,255,143,.06);}
+.travel-btn.walking b{color:#e9ffe4;}
+.tb-ring{position:absolute;left:18px;width:8px;height:8px;border-radius:50%;background:var(--cyan);box-shadow:0 0 12px var(--cyan);}
+.travel-btn.walking .tb-ring{background:var(--lime);box-shadow:0 0 12px var(--lime);animation:beat 1.4s ease-in-out infinite;}
+@keyframes beat{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.7);opacity:.6}}
+.speed-seg{display:flex;border:1px solid var(--line-soft);border-radius:2px;overflow:hidden;}
+.speed-seg button{padding:9px 10px;font-family:var(--mono);font-size:10px;color:var(--dim2);transition:.15s;border-left:1px solid var(--line-soft);}
+.speed-seg button:first-child{border-left:0;}
+.speed-seg button.on{color:var(--cyan);background:rgba(102,240,255,.1);}
+.controls-side{display:flex;gap:7px;pointer-events:auto;}
+.act-btn{display:flex;align-items:center;gap:7px;padding:7px 11px 7px 7px;border:1px solid var(--line-soft);background:rgba(8,11,19,.66);backdrop-filter:blur(8px);border-radius:2px;transition:.18s;}
+.act-btn .act-char{width:20px;height:20px;display:grid;place-items:center;font-family:var(--serif);font-size:11px;color:var(--dim);border:1px solid rgba(255,255,255,.09);}
+.act-btn i{font-style:normal;font-size:10.5px;letter-spacing:.1em;color:var(--dim);}
+.act-btn:hover{border-color:var(--cyan-dim);background:rgba(102,240,255,.06);}
+.act-btn:hover .act-char,.act-btn:hover i{color:var(--cyan);}
+.act-btn.accent{border-color:rgba(255,99,214,.22);}
+.act-btn.accent .act-char{color:var(--mag);border-color:rgba(255,99,214,.24);}
+.act-btn.accent i{color:#e8c6e0;}
+.act-btn.accent:hover{background:rgba(255,99,214,.08);border-color:rgba(255,99,214,.5);}
+.act-btn[disabled]{opacity:.35;filter:grayscale(.4);pointer-events:none;}
+.act-btn .badge{position:absolute;}
+
+/* ---------- intro ---------- */
+.intro{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:28px;background:radial-gradient(ellipse at 50% 55%,rgba(4,6,14,.42),rgba(2,3,8,.94) 78%);backdrop-filter:blur(2px);transition:opacity .7s ease,visibility .7s;}
+.intro.hide{opacity:0;visibility:hidden;}
+.intro-inner{width:min(760px,100%);max-height:calc(100dvh - 56px);overflow:auto;scrollbar-width:none;text-align:center;animation:fadeUp .9s ease both;}
+.intro-inner::-webkit-scrollbar{display:none}
+@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.intro-kicker{font-family:var(--mono);font-size:9px;letter-spacing:.5em;color:var(--cyan);opacity:.8;margin-bottom:22px;}
+.intro h1.title{
+  margin:0;font-family:var(--serif);font-weight:700;font-size:clamp(38px,7.2vw,78px);letter-spacing:.16em;line-height:1.1;
+  color:#f5f8fc;text-shadow:0 0 60px rgba(102,240,255,.28),0 0 120px rgba(255,99,214,.12);
+}
+.intro .title-en{margin-top:15px;font-family:var(--mono);font-size:10px;letter-spacing:.44em;color:var(--dim2);}
+.intro .lede{margin:28px auto 0;max-width:620px;font-family:var(--serif);font-size:14.5px;line-height:2.15;color:#b9c4d8;letter-spacing:.04em;}
+.intro .lede strong{color:var(--amber);font-weight:500;}
+.intro-quote{margin:22px auto 0;font-family:var(--serif);font-size:12px;color:var(--dim2);letter-spacing:.14em;}
+.intro-actions{margin-top:36px;display:flex;flex-direction:column;align-items:center;gap:12px;}
+.btn-primary{
+  position:relative;min-width:268px;padding:17px 34px;border:1px solid rgba(102,240,255,.5);
+  background:linear-gradient(180deg,rgba(102,240,255,.18),rgba(20,40,70,.16));border-radius:2px;
+  font-family:var(--serif);font-size:16px;letter-spacing:.24em;color:#f2f9ff;
+  box-shadow:0 0 40px rgba(102,240,255,.15),inset 0 0 30px rgba(102,240,255,.05);transition:.2s;
+}
+.btn-primary:hover{background:linear-gradient(180deg,rgba(102,240,255,.28),rgba(20,40,70,.2));box-shadow:0 0 60px rgba(102,240,255,.26),inset 0 0 36px rgba(102,240,255,.1);transform:translateY(-1px);}
+.btn-primary[disabled]{opacity:.4;pointer-events:none;}
+.btn-ghost{padding:10px 18px;border:1px solid var(--line-soft);font-size:11px;letter-spacing:.16em;color:var(--dim);border-radius:2px;transition:.2s;background:rgba(8,11,19,.4);}
+.btn-ghost:hover{color:var(--cyan);border-color:var(--cyan-dim);}
+.intro-foot{margin-top:30px;font-family:var(--mono);font-size:8.5px;letter-spacing:.24em;color:var(--dim2);opacity:.7;}
+
+/* start panel */
+.start-panel{text-align:left;margin-top:8px;animation:fadeUp .6s ease both;}
+.start-panel h2{margin:0;font-family:var(--serif);font-size:26px;font-weight:600;letter-spacing:.12em;}
+.start-panel .sub{margin:8px 0 0;font-size:11px;color:var(--dim);letter-spacing:.06em;}
+.route-card{margin-top:20px;border:1px solid var(--line);background:rgba(8,12,22,.72);padding:18px 18px 14px;}
+.route-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px dashed rgba(255,255,255,.07);}
+.route-row:last-child{border-bottom:0;}
+.route-row span{font-size:10.5px;color:var(--dim);letter-spacing:.08em;}
+.route-row b{font-family:var(--mono);font-size:15px;font-weight:500;color:#e8eef8;font-variant-numeric:tabular-nums;text-align:right;}
+.route-row b em{font-style:normal;font-size:9px;color:var(--dim2);margin-left:5px;letter-spacing:.1em;}
+.route-row b.hl{color:var(--cyan);text-shadow:0 0 18px rgba(102,240,255,.35);}
+.start-note{margin-top:12px;font-size:10px;line-height:1.9;color:var(--dim2);}
+.start-actions{margin-top:18px;display:flex;gap:10px;align-items:center;}
+.start-actions .btn-primary{flex:1;min-width:0;padding:14px;font-size:14px;letter-spacing:.2em;}
+.city-box{margin-top:14px;}
+.city-search{width:100%;padding:12px 14px;background:rgba(5,8,15,.8);border:1px solid var(--line);color:var(--ink);font-size:13px;border-radius:2px;outline:none;letter-spacing:.06em;}
+.city-search:focus{border-color:var(--cyan-dim);}
+.city-list{margin-top:10px;max-height:min(340px,38vh);overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-right:4px;}
+.city-list::-webkit-scrollbar{width:3px}
+.city-list::-webkit-scrollbar-thumb{background:var(--cyan-dim);}
+.city-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 11px;border:1px solid rgba(255,255,255,.06);background:rgba(8,11,19,.55);transition:.15s;border-radius:2px;text-align:left;}
+.city-item:hover{border-color:var(--cyan-dim);background:rgba(102,240,255,.06);}
+.city-item b{font-family:var(--serif);font-size:12.5px;font-weight:500;letter-spacing:.08em;}
+.city-item span{font-family:var(--mono);font-size:8.5px;color:var(--dim2);}
+.locating{margin-top:26px;display:flex;flex-direction:column;align-items:center;gap:16px;padding:26px 0;}
+.spinner{width:34px;height:34px;border:1px solid rgba(102,240,255,.2);border-top-color:var(--cyan);border-radius:50%;animation:spin 1s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.locating p{font-family:var(--mono);font-size:10px;letter-spacing:.2em;color:var(--dim);}
+
+/* ---------- modal ---------- */
+.overlay{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(2,3,8,.72);backdrop-filter:blur(7px);animation:fadeIn .25s ease;}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal{
+  position:relative;width:min(600px,100%);max-height:calc(100dvh - 48px);overflow-y:auto;overflow-x:hidden;
+  scrollbar-width:none;-ms-overflow-style:none;
+  background:linear-gradient(165deg,rgba(14,18,32,.97),rgba(6,8,16,.98));
+  border:1px solid rgba(102,240,255,.24);padding:34px 38px 28px;
+  box-shadow:0 30px 90px rgba(0,0,0,.7),0 0 60px rgba(102,240,255,.07),inset 0 0 60px rgba(102,240,255,.02);
+  animation:modalIn .38s cubic-bezier(.2,.8,.2,1) both;
+}
+.modal::-webkit-scrollbar{display:none;width:0;height:0;}
+@keyframes modalIn{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
+.modal::before,.modal::after{content:"";position:absolute;width:22px;height:22px;border:1px solid var(--cyan);opacity:.5;}
+.modal::before{top:0;left:0;border-right:0;border-bottom:0;}
+.modal::after{bottom:0;right:0;border-left:0;border-top:0;}
+.modal-kicker{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:8.5px;letter-spacing:.32em;color:var(--cyan);opacity:.85;}
+.modal-kicker::before{content:"";width:18px;height:1px;background:var(--cyan);opacity:.6;}
+.modal-title{margin:14px 0 0;font-family:var(--serif);font-size:clamp(22px,4.4vw,29px);font-weight:600;letter-spacing:.1em;line-height:1.35;}
+.modal-body{margin:16px 0 0;font-size:13.5px;line-height:2.05;color:#b9c5d9;letter-spacing:.03em;}
+.modal-body strong{color:var(--amber);font-weight:500;}
+.modal-art{margin:16px 0 0;height:66px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;gap:18px;background:radial-gradient(ellipse at 50% 120%,rgba(102,240,255,.1),transparent 70%);overflow:hidden;}
+.modal-art .seal{width:40px;height:40px;display:grid;place-items:center;font-family:var(--serif);font-size:19px;color:var(--cyan);border:1px solid rgba(102,240,255,.3);transform:rotate(45deg);}
+.modal-art .seal span{transform:rotate(-45deg)}
+.modal-art .art-text{font-family:var(--mono);font-size:9px;letter-spacing:.26em;color:var(--dim);}
+.choices{margin-top:22px;display:flex;flex-direction:column;gap:8px;}
+.choice{
+  display:flex;align-items:flex-start;gap:14px;width:100%;text-align:left;padding:13px 15px;
+  border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.02);transition:.18s;position:relative;
+}
+.choice:hover{border-color:rgba(102,240,255,.45);background:rgba(102,240,255,.06);transform:translateX(2px);}
+.choice-num{font-family:var(--mono);font-size:9px;color:var(--dim2);width:18px;flex:0 0 18px;padding-top:5px;}
+.choice-main{flex:1;min-width:0;}
+.choice-label{font-size:13.5px;color:#e9eff8;letter-spacing:.05em;}
+.choice-note{display:block;margin-top:4px;font-size:10px;line-height:1.6;color:var(--dim);letter-spacing:.02em;}
+.choice-tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;}
+.tag{font-family:var(--mono);font-size:8.5px;padding:2px 6px;border:1px solid rgba(255,196,107,.25);color:var(--amber);letter-spacing:.06em;}
+.tag.mag{color:var(--mag);border-color:rgba(255,99,214,.25)}
+.tag.cyan{color:var(--cyan);border-color:rgba(102,240,255,.25)}
+.tag.off{color:var(--dim2);border-color:rgba(255,255,255,.08)}
+.choice[disabled]{opacity:.42;pointer-events:none;}
+.modal-foot{margin-top:20px;display:flex;justify-content:space-between;align-items:center;gap:12px;}
+.modal-hint{font-size:9.5px;color:var(--dim2);letter-spacing:.06em;line-height:1.6;}
+.btn-line{padding:10px 18px;border:1px solid var(--line);font-size:11px;letter-spacing:.16em;color:var(--dim);transition:.18s;background:transparent;}
+.btn-line:hover{color:var(--cyan);border-color:var(--cyan-dim);}
+.result{margin-top:18px;padding:16px;border-left:2px solid var(--cyan);background:rgba(102,240,255,.04);font-size:13px;line-height:2;color:#c7d3e6;}
+.result .reward{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-family:var(--mono);font-size:10px;color:var(--amber);}
+.result .reward span{color:var(--dim);}
+.result .reward b{color:var(--amber);font-weight:500;}
+
+/* ---------- drawer ---------- */
+.drawer-wrap{position:fixed;inset:0;z-index:38;background:rgba(2,3,8,.55);backdrop-filter:blur(4px);animation:fadeIn .2s ease;}
+.drawer{position:absolute;top:0;right:0;bottom:0;width:min(480px,100%);background:linear-gradient(180deg,rgba(9,13,24,.98),rgba(5,7,14,.99));border-left:1px solid rgba(102,240,255,.18);display:flex;flex-direction:column;animation:slideIn .34s cubic-bezier(.2,.8,.2,1) both;}
+@keyframes slideIn{from{transform:translateX(30px);opacity:.6}to{transform:none;opacity:1}}
+.drawer-head{padding:22px 24px 16px;border-bottom:1px solid var(--line-soft);display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}
+.drawer-head h3{margin:0;font-family:var(--serif);font-size:19px;font-weight:600;letter-spacing:.16em;}
+.drawer-head p{margin:6px 0 0;font-family:var(--mono);font-size:8.5px;letter-spacing:.22em;color:var(--dim2);}
+.drawer-close{width:30px;height:30px;border:1px solid var(--line-soft);color:var(--dim);display:grid;place-items:center;font-size:14px;}
+.drawer-body{flex:1;overflow:auto;padding:16px 24px 26px;}
+
+/* journal timeline */
+.journal-top{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:18px;}
+.jstat{border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.02);padding:10px 12px 9px;}
+.jstat i{display:block;font-style:normal;font-family:var(--mono);font-size:8px;letter-spacing:.22em;color:var(--dim2);}
+.jstat b{display:inline-block;margin-top:6px;font-family:var(--mono);font-size:19px;font-weight:600;color:#eaf2fb;line-height:1;}
+.jstat em{font-style:normal;font-family:var(--mono);font-size:8px;color:var(--dim2);margin-left:4px;}
+.journal-line{position:relative;padding-left:17px;}
+.journal-line::before{content:"";position:absolute;left:4px;top:6px;bottom:6px;width:1px;background:linear-gradient(to bottom,rgba(102,240,255,.3),rgba(102,240,255,.05));}
+.jitem{position:relative;padding:8px 0 10px;}
+.jitem::before{content:"";position:absolute;left:-17px;top:14px;width:6px;height:6px;border:1px solid rgba(102,240,255,.35);transform:rotate(45deg);background:#0a1020;}
+.jitem.npc::before{border-color:rgba(255,99,214,.55);background:rgba(255,99,214,.16);}
+.jitem.place::before{border-color:rgba(255,196,107,.55);background:rgba(255,196,107,.12);}
+.jitem.day::before{border-color:rgba(255,255,255,.18);background:transparent;}
+.jitem em{font-style:normal;font-family:var(--mono);font-size:8.5px;color:var(--cyan);opacity:.75;margin-right:9px;}
+.jitem span{font-size:12px;line-height:1.75;color:rgba(214,222,235,.8);}
+.jitem.day span{color:var(--dim2);font-family:var(--mono);font-size:10px;letter-spacing:.06em;}
+.drawer-body::-webkit-scrollbar{width:3px}
+.drawer-body::-webkit-scrollbar-thumb{background:var(--cyan-dim)}
+.drawer-foot{padding:14px 24px calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--line-soft);font-size:10px;color:var(--dim2);line-height:1.7;}
+.tabs{display:flex;gap:4px;margin-bottom:14px;flex-wrap:wrap;}
+.tabs button{padding:7px 11px;border:1px solid rgba(255,255,255,.06);font-size:10.5px;color:var(--dim);letter-spacing:.08em;background:rgba(255,255,255,.02);}
+.tabs button.on{color:var(--cyan);border-color:var(--cyan-dim);background:rgba(102,240,255,.07);}
+.item-list{display:flex;flex-direction:column;gap:8px;}
+.item{display:flex;gap:12px;padding:12px;border:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.015);}
+.item.owned{border-color:rgba(102,240,255,.2);background:rgba(102,240,255,.035);}
+.item-sigil{width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center;font-family:var(--serif);font-size:20px;border:1px solid rgba(255,255,255,.1);color:#cdd7e6;position:relative;}
+.item.owned .item-sigil{color:var(--cyan);border-color:rgba(102,240,255,.3);box-shadow:0 0 18px rgba(102,240,255,.08) inset;}
+.item-main{flex:1;min-width:0;}
+.item-name{display:flex;align-items:baseline;gap:8px;font-family:var(--serif);font-size:13.5px;font-weight:500;letter-spacing:.08em;}
+.item-name em{font-style:normal;font-family:var(--mono);font-size:8px;color:var(--dim2);letter-spacing:.14em;}
+.item-desc{margin-top:5px;font-size:10px;line-height:1.7;color:var(--dim);}
+.item-buy{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:6px;flex:0 0 auto;}
+.price{font-family:var(--mono);font-size:11px;color:var(--amber);letter-spacing:.04em;}
+.price::after{content:" 福报";font-size:8px;color:var(--dim2);}
+.buy-btn{padding:5px 10px;border:1px solid rgba(255,196,107,.3);font-size:10px;color:var(--amber);letter-spacing:.1em;transition:.15s;}
+.buy-btn:hover{background:rgba(255,196,107,.1)}
+.buy-btn[disabled]{opacity:.35;pointer-events:none;}
+.owned-mark{font-family:var(--mono);font-size:9px;color:var(--cyan);letter-spacing:.1em;}
+.codex-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.codex-card{position:relative;padding:12px;border:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.015);min-height:92px;}
+.codex-card.on{border-color:rgba(102,240,255,.18);background:rgba(102,240,255,.03);}
+.codex-card .cx-seal{font-family:var(--serif);font-size:22px;color:var(--dim2);}
+.codex-card.on .cx-seal{color:var(--cyan);}
+.codex-card h4{margin:7px 0 0;font-family:var(--serif);font-size:12.5px;font-weight:500;letter-spacing:.08em;color:#dfe7f3;}
+.codex-card p{margin:5px 0 0;font-size:9.5px;line-height:1.65;color:var(--dim2);}
+.codex-card.on p{color:var(--dim);}
+.codex-card.locked h4{color:var(--dim2);}
+.codex-count{font-family:var(--mono);font-size:9px;color:var(--dim);letter-spacing:.08em;margin-bottom:10px;}
+.empty{padding:26px 0;text-align:center;font-size:10.5px;color:var(--dim2);letter-spacing:.1em;line-height:2;}
+
+/* toast */
+.toast-root{position:fixed;left:50%;top:calc(108px + env(safe-area-inset-top));transform:translateX(-50%);z-index:45;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:min(520px,90vw);}
+.toast{display:flex;align-items:center;gap:10px;padding:9px 16px;border:1px solid rgba(102,240,255,.22);background:rgba(6,10,18,.9);backdrop-filter:blur(10px);font-size:11px;letter-spacing:.06em;color:#dbe5f2;animation:toastIn .45s cubic-bezier(.2,.8,.2,1) both;box-shadow:0 10px 40px rgba(0,0,0,.5);}
+.toast em{font-style:normal;font-family:var(--mono);font-size:8px;color:var(--cyan);letter-spacing:.2em;}
+.toast.mag{border-color:rgba(255,99,214,.26)}
+.toast.mag em{color:var(--mag)}
+.toast.amber{border-color:rgba(255,196,107,.25)}
+.toast.amber em{color:var(--amber)}
+.toast.out{animation:toastOut .4s ease forwards}
+@keyframes toastIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@keyframes toastOut{to{opacity:0;transform:translateY(-6px)}}
+
+/* share */
+.share-preview{width:100%;display:block;border:1px solid var(--line);background:#05060c;}
+.share-actions{margin-top:14px;display:flex;gap:8px;}
+.share-actions .btn-line{flex:1;text-align:center;}
+.stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.06);margin-top:14px;}
+.stat-cell{background:rgba(8,11,20,.9);padding:11px 8px;text-align:center;}
+.stat-cell b{display:block;font-family:var(--mono);font-size:15px;color:#eef4fb;font-variant-numeric:tabular-nums;}
+.stat-cell span{display:block;margin-top:4px;font-size:8.5px;letter-spacing:.14em;color:var(--dim2);}
+
+/* help */
+.rule-list{margin:14px 0 0;padding:0;list-style:none;counter-reset:r;}
+.rule-list li{position:relative;padding:9px 0 9px 30px;border-bottom:1px dashed rgba(255,255,255,.06);font-size:12px;line-height:1.9;color:#b9c5d9;}
+.rule-list li::before{counter-increment:r;content:counter(r,decimal-leading-zero);position:absolute;left:0;top:9px;font-family:var(--mono);font-size:9px;color:var(--cyan);opacity:.7;}
+.rule-list li b{color:#e9eff8;font-weight:500;}
+
+/* mobile */
+@media (max-width:920px){
+  .rail{display:none}
+  .side-left{display:none}
+  .log-feed{display:none}
+  .topbar{padding:calc(12px + env(safe-area-inset-top)) 14px 0;gap:8px;}
+  .brand{min-width:0;gap:9px}
+  .brand-seal{width:34px;height:34px;flex-basis:34px;font-size:17px}
+  .brand h1{font-size:14px;letter-spacing:.14em}
+  .brand p{font-size:7px;letter-spacing:.2em}
+  .odo{position:static;transform:none;text-align:left;margin-left:auto;}
+  .odo-line b{font-size:25px}
+  .odo-sub{font-size:8.5px;margin-top:4px}
+  .wallet{position:absolute;right:14px;top:calc(60px + env(safe-area-inset-top));gap:5px;}
+  .chip{padding:4px 8px 4px 4px}
+  .chip-seal{width:18px;height:18px;font-size:10px}
+  .chip-body b{font-size:12px}
+  .chip-body i{font-size:7px}
+  .icon-btn{width:27px;height:27px}
+  .controls{padding:0 12px calc(10px + env(safe-area-inset-bottom));gap:8px}
+  .controls-main{width:100%;gap:8px}
+  .travel-btn{flex:1;width:auto;height:52px}
+  .travel-btn b{font-size:15px}
+  .speed-seg button{padding:8px 7px;font-size:9px}
+  .controls-side{width:100%;justify-content:space-between;gap:4px}
+  .act-btn{flex:1;justify-content:center;padding:7px 4px;gap:5px}
+  .act-btn i{font-size:9.5px}
+  .act-btn .act-char{width:17px;height:17px;font-size:10px}
+  .modal{padding:26px 22px 20px}
+  .modal-title{font-size:22px}
+  .modal-body{font-size:12.5px;line-height:1.95}
+  .choice{padding:11px 12px;gap:10px}
+  .choice-label{font-size:12.5px}
+  .toast-root{top:calc(104px + env(safe-area-inset-top))}
+  .drawer{width:100%;top:auto;height:86dvh;border-left:0;border-top:1px solid rgba(102,240,255,.18)}
+  .intro{padding:18px}
+  .intro .lede{font-size:12.5px;line-height:2;margin-top:22px}
+  .intro h1.title{font-size:clamp(32px,11vw,52px)}
+  .city-list{grid-template-columns:1fr;max-height:30vh}
+  .route-row b{font-size:13px}
+}
+@media (max-height:680px){
+  .side-left{display:none}
+  .log-feed{display:none}
+}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div class="fx" aria-hidden="true">
+  <div class="fx-grain"></div>
+  <div class="fx-scan"></div>
+  <div class="fx-vignette"></div>
+</div>
+
+<header class="hud" id="hud">
+  <div class="hud-scrim"></div>
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-seal"><span>山</span></div>
+      <div class="brand-text">
+        <h1>朝圣者之路</h1>
+        <p>CYBER · PILGRIMAGE</p>
+      </div>
+    </div>
+    <div class="odo">
+      <div class="odo-line"><b id="odoKm">0.0</b><span class="odo-unit">KM</span></div>
+      <div class="odo-sub" id="odoSub">尚未启程</div>
+    </div>
+    <div class="wallet">
+      <div class="chip" title="徒步每公里都在积累布施值">
+        <span class="chip-seal">施</span>
+        <span class="chip-body"><b id="almsVal">0</b><i>布施值</i></span>
+      </div>
+      <div class="chip" title="布施路人可得福报，用于购买行囊">
+        <span class="chip-seal mag">福</span>
+        <span class="chip-body"><b id="blessVal">0</b><i>福报</i></span>
+      </div>
+      <button class="icon-btn" id="btnSound" aria-label="声音开关" title="声音">♪</button>
+      <button class="icon-btn" id="btnHelp" aria-label="玩法说明" title="玩法">?</button>
+    </div>
+  </div>
+  <div class="side-left">
+    <div class="mini-card wx">
+      <span class="mini-label">天象 · WEATHER</span>
+      <div class="mini-main"><b id="wxName">晴</b><i id="wxMeta">—</i></div>
+    </div>
+    <div class="mini-card mode">
+      <span class="mini-label">行进 · MODE</span>
+      <div class="mini-main"><b id="modeName">徒步</b><i id="modeMeta">—</i></div>
+    </div>
+  </div>
+</header>
+
+<aside class="rail" id="rail">
+  <div class="rail-head"><span>ROUTE</span><b id="railPct">0%</b></div>
+  <div class="rail-track">
+    <div class="rail-fill" id="railFill"></div>
+    <div class="rail-dots" id="railDots"></div>
+    <div class="rail-now" id="railNow" style="top:100%"></div>
+  </div>
+  <div class="rail-next" id="railNext">—</div>
+</aside>
+
+<div class="log-feed" id="logFeed"></div>
+
+<footer class="controls" id="controls">
+  <div class="controls-main">
+    <button class="travel-btn" id="btnTravel">
+      <span class="tb-ring"></span>
+      <span class="tb-text"><b id="travelLabel">开始行走</b><i id="travelHint">SPACE · 空格</i></span>
+    </button>
+    <div class="speed-seg" id="speedSeg">
+      <button data-speed="1" class="on">1×</button>
+      <button data-speed="2">2×</button>
+      <button data-speed="4">4×</button>
+    </div>
+  </div>
+  <div class="controls-side">
+    <button class="act-btn" id="btnMode"><span class="act-char">骑</span><i>坐骑</i></button>
+    <button class="act-btn accent" id="btnAlms"><span class="act-char">施</span><i>布施</i></button>
+    <button class="act-btn" id="btnBag"><span class="act-char">囊</span><i>行囊</i></button>
+    <button class="act-btn" id="btnCodex"><span class="act-char">鉴</span><i>图鉴</i></button>
+    <button class="act-btn" id="btnShare"><span class="act-char">帖</span><i>明信片</i></button>
+  </div>
+</footer>
+
+<div id="overlayRoot"></div>
+<div class="toast-root" id="toastRoot"></div>
+<div class="intro" id="intro"></div>
+
+<script>
+/* 朝圣者之路 · CYBER PILGRIMAGE — built bundle */
+(function(){
+'use strict';
+/* ============================================================
+   CORE — 数据 / 地理 / 存档 / 模拟
+   朝圣者之路 · CYBER PILGRIMAGE
+   ============================================================ */
+
+const CFG = {
+  DEST: { name: '冈仁波齐', en: 'MOUNT KAILASH', lon: 81.3119, lat: 31.0675, alt: 6656, baseAlt: 4670 },
+  SECONDS_PER_DAY: 60,
+  VERSION: 1,
+  SAVE_KEY: 'cyber-pilgrim-v1',
+};
+
+/* ---------- utils ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const rint = (a, b) => Math.floor(rnd(a, b + 1));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const pad2 = n => String(n).padStart(2, '0');
+const fmt1 = n => Number(n).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const fmt0 = n => Math.round(n).toLocaleString('en-US');
+const D2R = Math.PI / 180;
+
+function hav(lat1, lon1, lat2, lon2) {
+  const dLat = (lat2 - lat1) * D2R, dLon = (lon2 - lon1) * D2R;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * D2R) * Math.cos(lat2 * D2R) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+function gcPoint(lat1, lon1, lat2, lon2, f) {
+  const φ1 = lat1 * D2R, λ1 = lon1 * D2R, φ2 = lat2 * D2R, λ2 = lon2 * D2R;
+  const d = 2 * Math.asin(Math.min(1, Math.sqrt(Math.sin((φ2 - φ1) / 2) ** 2 + Math.cos(φ1) * Math.cos(φ2) * Math.sin((λ2 - λ1) / 2) ** 2)));
+  if (d < 1e-9) return [lat1, lon1];
+  const A = Math.sin((1 - f) * d) / Math.sin(d), B = Math.sin(f * d) / Math.sin(d);
+  const x = A * Math.cos(φ1) * Math.cos(λ1) + B * Math.cos(φ2) * Math.cos(λ2);
+  const y = A * Math.cos(φ1) * Math.sin(λ1) + B * Math.cos(φ2) * Math.sin(λ2);
+  const z = A * Math.sin(φ1) + B * Math.sin(φ2);
+  return [Math.atan2(z, Math.hypot(x, y)) / D2R, Math.atan2(y, x) / D2R];
+}
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function todayISO(d = new Date()) {
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+function addDaysISO(s, n) {
+  const d = new Date(s + 'T12:00:00');
+  d.setDate(d.getDate() + n);
+  return todayISO(d);
+}
+function cnDate(s) {
+  const d = new Date(s + 'T12:00:00');
+  return `${d.getMonth() + 1}月${d.getDate()}日`;
+}
+
+/* ---------- places ---------- */
+/* [名称, 省简称, 经度, 纬度, 海拔] */
+const CITIES = [
+  ['北京','京',116.41,39.90,44],['天津','津',117.20,39.13,5],['石家庄','冀',114.51,38.04,80],
+  ['太原','晋',112.55,37.87,800],['呼和浩特','蒙',111.75,40.84,1050],['沈阳','辽',123.43,41.80,45],
+  ['长春','吉',125.32,43.82,220],['哈尔滨','黑',126.53,45.80,150],['上海','沪',121.47,31.23,4],
+  ['南京','苏',118.80,32.06,20],['杭州','浙',120.16,30.27,14],['合肥','皖',117.28,31.86,30],
+  ['福州','闽',119.30,26.08,15],['南昌','赣',115.89,28.68,25],['济南','鲁',117.00,36.65,50],
+  ['郑州','豫',113.63,34.75,110],['武汉','鄂',114.30,30.59,23],['长沙','湘',112.94,28.23,63],
+  ['广州','粤',113.26,23.13,21],['深圳','粤',114.06,22.55,10],['南宁','桂',108.37,22.82,80],
+  ['海口','琼',110.20,20.04,10],['重庆','渝',106.55,29.56,260],['成都','川',104.07,30.67,500],
+  ['贵阳','黔',106.63,26.65,1100],['昆明','滇',102.83,25.04,1890],['拉萨','藏',91.14,29.65,3650],
+  ['西安','陕',108.94,34.34,400],['兰州','甘',103.83,36.06,1520],['西宁','青',101.78,36.62,2260],
+  ['银川','宁',106.23,38.49,1110],['乌鲁木齐','新',87.62,43.82,800],['香港','港',114.17,22.32,20],
+  ['苏州','苏',120.62,31.30,10],['无锡','苏',120.31,31.49,10],['宁波','浙',121.55,29.87,10],
+  ['温州','浙',120.70,28.00,10],['徐州','苏',117.18,34.26,40],['洛阳','豫',112.45,34.62,150],
+  ['开封','豫',114.31,34.80,70],['襄阳','鄂',112.14,32.04,70],['宜昌','鄂',111.29,30.69,60],
+  ['岳阳','湘',113.13,29.36,40],['常德','湘',111.70,29.03,40],['张家界','湘',110.48,29.12,180],
+  ['怀化','湘',109.98,27.55,200],['桂林','桂',110.29,25.27,150],['柳州','桂',109.41,24.33,90],
+  ['大理','滇',100.27,25.61,2000],['丽江','滇',100.23,26.87,2400],['香格里拉','滇',99.71,27.83,3280],
+  ['德钦','滇',98.91,28.49,3400],['西双版纳','滇',100.80,22.01,550],['攀枝花','川',101.72,26.58,1100],
+  ['西昌','川',102.27,27.89,1550],['雅安','川',103.01,29.98,620],['康定','川',101.96,30.05,2560],
+  ['理塘','川',100.27,29.99,4010],['巴塘','川',99.10,30.00,2580],['芒康','藏',98.59,29.68,3870],
+  ['昌都','藏',97.17,31.14,3240],['八宿','藏',96.92,30.05,3260],['波密','藏',95.77,29.86,2750],
+  ['林芝','藏',94.36,29.65,3040],['山南','藏',91.77,29.24,3560],['日喀则','藏',88.88,29.27,3840],
+  ['狮泉河','藏',80.10,32.50,4300],['普兰','藏',81.18,30.29,3900],['叶城','新',77.42,37.88,1350],
+  ['喀什','新',75.99,39.47,1290],['和田','新',79.92,37.11,1370],['阿克苏','新',80.26,41.17,1100],
+  ['库尔勒','新',86.15,41.76,950],['吐鲁番','新',89.19,42.94,30],['哈密','新',93.51,42.83,740],
+  ['敦煌','甘',94.66,40.14,1140],['酒泉','甘',98.49,39.73,1480],['张掖','甘',100.45,38.93,1480],
+  ['武威','甘',102.64,37.93,1530],['格尔木','青',94.90,36.40,2780],['德令哈','青',97.37,37.37,2980],
+  ['玉树','青',97.01,33.00,3700],['玛多','青',98.20,34.90,4300],['那曲','藏',92.06,31.48,4500],
+  ['安多','藏',91.68,32.26,4700],['当雄','藏',91.10,30.47,4200],['日土','藏',79.73,33.38,4250],
+  ['仲巴','藏',84.03,29.77,4600],['萨嘎','藏',85.23,29.33,4500],['拉孜','藏',87.63,29.08,4000],
+  ['定日','藏',87.12,28.66,4300],['吉隆','藏',85.30,28.85,2800],['樟木','藏',85.98,27.98,2300],
+  ['亚东','藏',88.93,27.48,2900],['墨脱','藏',95.33,29.33,1100],['稻城','川',100.30,29.04,3750],
+  ['乡城','川',99.80,28.93,2900],['得荣','川',99.28,28.72,2400],['九寨沟','川',103.92,33.26,2400],
+  ['松潘','川',103.60,32.65,2850],['若尔盖','川',102.96,33.57,3500],['合作','甘',102.91,35.00,2900],
+  ['夏河','甘',102.52,35.20,2900],['同仁','青',102.02,35.52,2500],['共和','青',100.62,36.29,2800],
+  ['玛沁','青',100.24,34.48,3720],['达日','青',99.65,33.75,3970],['称多','青',97.28,33.47,3800],
+  ['类乌齐','藏',96.60,31.21,3800],['丁青','藏',95.60,31.41,3870],['边坝','藏',94.70,30.93,3600],
+  ['比如','藏',93.68,31.48,4000],['嘉黎','藏',93.23,30.64,4500],['工布江达','藏',93.25,29.88,3400],
+  ['朗县','藏',93.07,29.04,3200],['加查','藏',92.59,29.14,3200],['曲松','藏',92.20,29.06,4000],
+  ['贡嘎','藏',90.98,29.29,3570],['江孜','藏',89.60,28.91,4050],['康马','藏',89.68,28.56,4300],
+  ['岗巴','藏',88.52,28.28,4500],['定结','藏',87.77,28.36,4300],['萨迦','藏',88.02,28.90,4300],
+  ['昂仁','藏',87.24,29.30,4000],['措勤','藏',85.16,31.02,4700],['改则','藏',84.06,32.30,4500],
+  ['革吉','藏',81.96,32.39,4500],['札达','藏',79.80,31.48,3700],['门士','藏',80.70,31.10,4400],
+  ['巴嘎','藏',81.20,30.60,4600],['霍尔','藏',81.05,30.85,4600],['塔尔钦','藏',81.30,30.98,4670],
+  ['巴音布鲁克','新',84.15,43.03,2500],['伊宁','新',81.32,43.92,770],['克拉玛依','新',84.89,45.60,450],
+  ['阿勒泰','新',88.14,47.85,735],['格尔木','青',94.90,36.40,2780],['玉树','青',97.01,33.00,3700],
+];
+
+/* [名称, 类型(城/驿/湖/寺/峰/垭), 经度, 纬度, 海拔] */
+const LANDMARKS = [
+  ['折多山','垭',101.80,30.06,4298],['高尔寺山','垭',101.40,30.05,4412],['剪子弯山','垭',100.90,30.00,4659],
+  ['卡子拉山','垭',100.60,30.03,4718],['海子山','垭',99.60,29.92,4500],['宗拉山','垭',99.30,29.80,4150],
+  ['拉乌山','垭',98.90,29.72,4370],['觉巴山','垭',98.30,29.75,3911],['东达山','垭',98.00,29.72,5130],
+  ['业拉山','垭',97.20,30.05,4658],['安久拉山','垭',96.70,29.70,4468],['色季拉山','垭',94.60,29.62,4728],
+  ['米拉山','垭',92.30,29.80,5013],['岗巴拉山','垭',90.70,29.10,4990],['加乌拉山','垭',86.90,28.50,5210],
+  ['昆仑山口','垭',94.00,35.60,4768],['风火山','垭',92.90,34.70,5010],['唐古拉山口','垭',91.00,32.90,5231],
+  ['界山达坂','垭',80.30,34.60,5347],['麻扎达坂','垭',77.30,36.20,4960],['黑卡达坂','垭',77.50,36.80,4930],
+  ['库地达坂','垭',77.30,37.50,3150],['冈仁波齐','峰',81.31,31.07,6656],['玛旁雍措','湖',81.45,30.70,4588],
+  ['纳木错','湖',90.60,30.70,4718],['羊卓雍措','湖',90.70,29.00,4441],['然乌湖','湖',96.80,29.50,3850],
+  ['巴松措','湖',93.90,30.00,3480],['米堆冰川','峰',95.90,29.45,3800],['珠峰大本营','峰',86.85,28.15,5200],
+  ['古格遗址','寺',79.70,31.40,3700],['扎什伦布寺','寺',88.88,29.27,3840],['布达拉宫','寺',91.12,29.66,3700],
+  ['大昭寺','寺',91.13,29.65,3650],['色拉寺','寺',91.15,29.70,3700],['塔尔寺','寺',101.57,36.49,2670],
+  ['拉卜楞寺','寺',102.51,35.19,2900],['强巴林寺','寺',97.17,31.14,3240],['孜珠寺','寺',96.60,31.30,4400],
+  ['茶马古道','驿',102.00,30.00,900],['唐蕃古道','驿',101.00,34.00,2200],['昆仑圣泉','湖',94.20,35.80,3700],
+  ['班公湖','湖',79.90,33.60,4240],['拉昂错','湖',81.20,30.40,4570],['希夏邦马峰','峰',85.78,28.35,8027],
+  ['卓奥友峰','峰',86.10,28.10,8201],['南迦巴瓦','峰',95.06,29.63,7782],['贡嘎山','峰',101.88,29.60,7556],
+  ['四姑娘山','峰',102.90,31.08,6250],['雀儿山','垭',99.10,31.80,5050],['雀儿山垭口','垭',99.05,31.78,4916],
+  ['妥乐村','驿',104.60,26.10,1800],['丙察察','驿',98.60,27.90,2200],['怒江七十二拐','垭',97.30,30.10,4618],
+];
+
+const ALL_PLACES = CITIES.map(([name, prov, lon, lat, alt]) => ({ name, prov, lon, lat, alt, type: '城' }))
+  .concat(LANDMARKS.map(([name, type, lon, lat, alt]) => ({ name, prov: '', lon, lat, alt, type })));
+
+const GATEWAYS = ['上海', '北京', '成都', '昆明', '西安', '乌鲁木齐', '拉萨', '广州', '香港'];
+
+/* ---------- modes ---------- */
+const MODES = {
+  walk:    { id:'walk',    name:'徒步',   sigil:'步', en:'ON FOOT',   kmDay:40,  alms:1.00, cost:0,    desc:'一步一布施。走得慢，但每一公里都算数。' },
+  bike:    { id:'bike',    name:'自行车', sigil:'骑', en:'BICYCLE',   kmDay:100, alms:0.32, cost:260,  desc:'轮子转得快，路边的人退得也快。' },
+  horse:   { id:'horse',   name:'马',     sigil:'马', en:'HORSE',     kmDay:75,  alms:0.24, cost:420,  desc:'马背上的风，比走路时更像自由。' },
+  ox:      { id:'ox',      name:'牛车',   sigil:'牛', en:'OX CART',   kmDay:45,  alms:0.72, cost:300,  desc:'慢，但稳。车上能装下整个家。' },
+  trike:   { id:'trike',   name:'三轮车', sigil:'三', en:'TRICYCLE',  kmDay:110, alms:0.30, cost:620,  desc:'铁皮棚子挡雨，也挡住了半条路的风景。' },
+  tractor: { id:'tractor', name:'拖拉机', sigil:'拖', en:'TRACTOR',   kmDay:150, alms:0.12, cost:900,  desc:'最快，也最吵。路人听不见你的布施。' },
+};
+
+/* ---------- items ---------- */
+const ITEMS = {
+  cloak:    { id:'cloak',    name:'防风斗篷',   sigil:'篷', price:60,  desc:'把横风挡在布外面。大风减速减半。' },
+  umbrella: { id:'umbrella', name:'油纸伞',     sigil:'伞', price:45,  desc:'雨落在纸上，像有人在敲木鱼。暴雨、冰雹减速减半。' },
+  stove:    { id:'stove',    name:'铜暖炉',     sigil:'炉', price:80,  desc:'一小块烧红的炭，能救回一根手指。暴雪、寒潮、失温减半。' },
+  rope:     { id:'rope',     name:'绳索与冰镐', sigil:'绳', price:100, desc:'塌方与冰河前，多一条退路。灾害休整时间减半。' },
+  stick:    { id:'stick',    name:'打狗棒',     sigil:'杖', price:50,  desc:'不打好狗，只挡住它。狗咬事件免疫。' },
+  oxygen:   { id:'oxygen',   name:'氧气瓶',     sigil:'氧', price:120, charges:3, desc:'海拔四千米以上的第二口气。高反免疫，3 次。' },
+  patch:    { id:'patch',    name:'补胎工具',   sigil:'胎', price:40,  desc:'自行车与三轮的命。爆胎免疫。' },
+  wrench:   { id:'wrench',   name:'修车工具',   sigil:'修', price:70,  desc:'拧紧一颗松掉的螺丝，也拧紧一天的心情。抛锚免疫。' },
+  power:    { id:'power',    name:'充电宝',     sigil:'电', price:55,  desc:'赛博朝圣的续命丹。断电事件免疫。' },
+  map:      { id:'map',      name:'经幡地图',   sigil:'图', price:65,  desc:'风把经幡吹向哪里，路就在哪里。迷路免疫。' },
+  lamp:     { id:'lamp',     name:'头灯',       sigil:'灯', price:35,  desc:'夜里也有自己的小太阳。夜间不再减速。' },
+  prayer:   { id:'prayer',   name:'转经筒',     sigil:'筒', price:150, desc:'每转一圈，福报多一点。福报获取 +20%。' },
+  ghee:     { id:'ghee',     name:'酥油茶壶',   sigil:'茶', price:75,  desc:'每天清晨一碗，腿脚更暖。每日速度 +8%。' },
+};
+
+/* ---------- weather ---------- */
+const WEATHERS = {
+  clear:    { id:'clear',    name:'晴',    sigil:'晴', speed:1.00, counter:null,      sky:0 },
+  cloud:    { id:'cloud',    name:'多云',  sigil:'云', speed:0.98, counter:null,      sky:1 },
+  rain:     { id:'rain',     name:'小雨',  sigil:'雨', speed:0.82, counter:'umbrella',sky:2 },
+  storm:    { id:'storm',    name:'暴雨',  sigil:'暴', speed:0.66, counter:'umbrella',sky:3 },
+  wind:     { id:'wind',     name:'大风',  sigil:'风', speed:0.76, counter:'cloak',   sky:4 },
+  snow:     { id:'snow',     name:'小雪',  sigil:'雪', speed:0.78, counter:'stove',   sky:5 },
+  blizzard: { id:'blizzard', name:'暴雪',  sigil:'暴', speed:0.52, counter:'stove',   sky:6 },
+  sand:     { id:'sand',     name:'沙尘',  sigil:'沙', speed:0.70, counter:'cloak',   sky:7 },
+  hail:     { id:'hail',     name:'冰雹',  sigil:'雹', speed:0.62, counter:'umbrella',sky:8 },
+  fog:      { id:'fog',      name:'大雾',  sigil:'雾', speed:0.86, counter:'map',     sky:9 },
+  cold:     { id:'cold',     name:'寒潮',  sigil:'寒', speed:0.80, counter:'stove',   sky:10 },
+  heat:     { id:'heat',     name:'酷暑',  sigil:'暑', speed:0.85, counter:'umbrella',sky:11 },
+};
+
+const REGION_NAMES = { plain:'平原', hill:'丘陵', mtn:'山地', plateau:'高原', snow:'雪山' };
+
+/* ---------- titles ---------- */
+const TITLES = [
+  [0, '香客'], [100, '行者'], [300, '苦行者'], [600, '转经人'],
+  [1000, '朝圣者'], [1600, '雪山客'], [2200, '高原魂'], [2800, '近山者'], [3000, '转山人'],
+];
+
+/* ---------- sutra ---------- */
+const SUTRA = [
+  { id:'s1', name:'布施', line:'布施者，先渡己心。' },
+  { id:'s2', name:'持戒', line:'持戒者，于无人处见己。' },
+  { id:'s3', name:'忍辱', line:'忍辱者，把风雪咽成灯火。' },
+  { id:'s4', name:'精进', line:'精进者，一步即是千里。' },
+  { id:'s5', name:'禅定', line:'禅定者，听心跳与山的呼吸同频。' },
+  { id:'s6', name:'智慧', line:'智慧者，知路远而不问归期。' },
+  { id:'s7', name:'无常', line:'无常者，云散云聚皆是朝圣。' },
+  { id:'s8', name:'无我', line:'无我者，把名字留在山下。' },
+  { id:'s9', name:'慈悲', line:'慈悲者，为陌生人留一盏灯。' },
+];
+
+/* ---------- npcs ---------- */
+const NPCS = [
+  { id:'kneeler', name:'磕长头的老人', sigil:'拜', role:'同行者', need:20,
+    line:'他从青海来，额头有一块磨白的茧。他说，他替全村人磕。' },
+  { id:'blindman', name:'盲人琴师', sigil:'琴', role:'卖艺人', need:15,
+    line:'他拉一首没有名字的曲子。琴盒里散着几张皱掉的纸币。' },
+  { id:'dog', name:'瘸腿的流浪狗', sigil:'犬', role:'众生', need:10,
+    line:'它跟了你两公里，停在玛尼堆旁边，用三条腿坐下。' },
+  { id:'oldwoman', name:'转经的老阿妈', sigil:'经', role:'转经人', need:25,
+    line:'她的转经筒卡住了，轴心磨得发亮。她说，转不动了，就想找个人替她转一会儿。' },
+  { id:'student', name:'骑行的学生', sigil:'骑', role:'旅人', need:30,
+    line:'车链断了，工具箱是空的。他离家还有四百公里，车把上绑着一面小旗。' },
+  { id:'tourist', name:'高反的游客', sigil:'喘', role:'旅人', need:40,
+    line:'嘴唇发紫，坐在路边吸氧。他的同伴去镇上找车，已经三个小时。' },
+  { id:'monk', name:'赛博僧侣', sigil:'机', role:'机械', need:20,
+    line:'一台人形机器人在充电桩旁合十。太阳能板碎了半边，胸腔里循环着一段古老的诵经声。' },
+  { id:'child', name:'卖手串的孩子', sigil:'珠', role:'孩子', need:10,
+    line:'手串是塑料的，他坚持说是菩提。他说，卖完这串就回家写作业。' },
+  { id:'keeper', name:'守路工', sigil:'路', role:'守路人', need:35,
+    line:'一个人在四千五百米的路段守了二十年。他认得每一块会松动的石头。' },
+  { id:'family', name:'朝圣的一家人', sigil:'家', role:'同行者', need:50,
+    line:'母亲背着婴儿，婴儿在发烧。男人把最后半壶水递给路过的人。' },
+  { id:'photographer', name:'等金山的摄影者', sigil:'影', role:'旅人', need:15,
+    line:'三脚架断了一条腿，他还在等一场日照金山。已经等了四天。' },
+  { id:'returner', name:'还愿的男人', sigil:'愿', role:'还愿者', need:20,
+    line:'三年前他来过一次，许了一个愿。今年生意赔了，他还是来了。' },
+  { id:'teacher', name:'乡小的老师', sigil:'书', role:'教书人', need:30,
+    line:'背着一包课本，走了两天山路。孩子们的学校在云的下面。' },
+  { id:'courier', name:'送药的骑手', sigil:'药', role:'赶路人', need:25,
+    line:'保温箱里是给山上一位老人的药。他的电瓶车没电了，离村子还有八公里。' },
+];
+
+/* ---------- events ---------- */
+function RES(text, rewards) { return { text, rewards: rewards || [] }; }
+
+const EVENTS = [
+  /* ------- 困难 ------- */
+  {
+    id:'wind', kind:'bad', w:9, title:'横风过境',
+    body:'山口的风像一堵看不见的墙。经幡被扯成直线，你的帽檐在抖，脚下的碎石开始往一个方向跑。',
+    choices:[
+      { label:'压低身形，硬走', note:'速度 -28%，持续约两天', tags:[{t:'减速', c:'off'}],
+        act(){ addBuff(0.72, 85, '横风'); return RES('你把身体压成一张弓。风从背上跨过去，像跨过一块石头。'); } },
+      { label:'找背风的岩窝歇脚', note:'休整约 8 小时', tags:[{t:'休整', c:'off'}],
+        act(){ rest(0.33); return RES('岩窝里有一小片干地。你抱着膝盖坐了一会儿，听见风在外面找不到你。'); } },
+      { label:'支起防风斗篷', req:'cloak', note:'斗篷挡住大半横风', tags:[{t:'道具', c:'cyan'}],
+        act(){ return RES('斗篷撑起来的一瞬，风被分成两股，从你两边绕过去。你像一块被水流绕开的礁石。'); } },
+    ],
+  },
+  {
+    id:'storm', kind:'bad', w:8, title:'暴雨切断山脊',
+    body:'云像被撕开的墨。雨点砸在石头上碎成雾，前方的路基开始渗水，鞋底踩下去会陷半寸。',
+    choices:[
+      { label:'冒雨前行', note:'速度 -35%，有小概率失温', tags:[{t:'减速', c:'off'}],
+        act(){
+          addBuff(0.65, 80, '暴雨');
+          if (Math.random() < 0.22) { rest(0.5); return RES('雨把体温一点点偷走。你在一处牧屋下抖了半个下午，才把手指重新找回来。', [{label:'状态', v:'轻度失温'} ]); }
+          return RES('雨顺着领口灌进来。你索性不躲了，走得像一块被水磨亮的石头。');
+        } },
+      { label:'躲进路边的牧屋', note:'休整约 12 小时，等雨过去', tags:[{t:'休整', c:'off'}],
+        act(){ rest(0.5); return RES('牧屋里有牛粪火的味道。你烘干袜子，看雨在门外织成一张帘子。'); } },
+      { label:'撑开油纸伞', req:'umbrella', note:'伞面挡雨，减速减半', tags:[{t:'道具', c:'cyan'}],
+        act(){ return RES('雨落在油纸上，声音很闷，像有人在很远的地方敲木鱼。你走得比雨慢一点。'); } },
+    ],
+  },
+  {
+    id:'blizzard', kind:'bad', w:6, title:'雪线之上',
+    body:'雪不是落下来的，是横着飞过来的。能见度只剩三米，你的睫毛结了冰，呼吸在围巾上结出一圈白霜。',
+    choices:[
+      { label:'继续向上', note:'速度 -45%，有失温风险', tags:[{t:'减速', c:'off'}, {t:'风险', c:'mag'}],
+        act(){
+          addBuff(0.55, 80, '暴雪');
+          if (Math.random() < 0.35) { rest(1); return RES('你在一处岩壁下挖了个雪窝，裹着所有衣服熬到天亮。那一夜很长，像一辈子。', [{label:'状态', v:'失温 · 休整 1 天'} ]); }
+          return RES('你盯着自己前脚踩出的坑，一步一步往里走。雪很快把脚印填平，像什么都没发生过。');
+        } },
+      { label:'扎营，等雪停', note:'休整 1 天', tags:[{t:'休整', c:'off'}],
+        act(){ rest(1); return RES('帐篷被雪压得低下去。你煮了一壶雪水，喝出一股铁的味道。第二天中午，天开了。'); } },
+      { label:'升起铜暖炉', req:'stove', note:'暖炉护住心口，减速减半', tags:[{t:'道具', c:'cyan'}],
+        act(){ return RES('一小块炭在手心里红着。你把暖炉塞进怀里，像揣着一只很小的兽。'); } },
+    ],
+  },
+  {
+    id:'mudslide', kind:'bad', w:7, title:'泥石流',
+    body:'半边山塌了下来。黄泥裹着石头漫过路面，电线杆斜着插在泥里。前面的路，断了。',
+    choices:[
+      { label:'翻山绕行', note:'绕路 22 公里，休整半天', tags:[{t:'绕路', c:'off'}],
+        act(){ S.stats.extraKm += 22; rest(hasItem('rope') ? 0.25 : 0.5); return RES('你从塌方的上沿翻过去，多走了二十二公里。鞋里灌满泥，每一步都重得像在还债。'); } },
+      { label:'等抢通', note:'休整 1.5 天；有绳索冰镐则减半', tags:[{t:'休整', c:'off'}],
+        act(){ rest(hasItem('rope') ? 0.75 : 1.5); return RES('你在警戒线外坐了一天半。推土机的声音从很远的地方传来，像一头困兽在喘。'); } },
+      { label:'请当地向导带路', cost:{ bless:60 }, note:'花 60 福报，从山脊小路穿过去', tags:[{t:'福报 -60', c:'mag'}],
+        act(){ return RES('向导是个沉默的藏族男人。他带你走了一条只有羊知道的路，临走时指了指山，说了一句你听不懂的话。'); } },
+    ],
+  },
+  {
+    id:'dog', kind:'bad', w:7, title:'獒',
+    body:'一条铁包金从玛尼堆后面窜出来，喉咙里滚着雷。它不叫，只是盯着你，尾巴绷成一条直线。',
+    choices:[
+      { label:'举起打狗棒', req:'stick', note:'挡住它，不伤它', tags:[{t:'道具', c:'cyan'}],
+        act(){ return RES('你把棒子横在身前，慢慢后退。它跟了十几步，最后在界碑边停下，看你走远。'); } },
+      { label:'把糌粑扔过去', cost:{ alms:18 }, note:'布施值 -18', tags:[{t:'布施 -18', c:'mag'}],
+        act(){ return RES('糌粑在空中散开。它低头去闻，你趁机走过去。回头看，它正坐在路中间吃，像一尊小神。'); } },
+      { label:'转身就跑', note:'有概率被咬，被咬则休整 2 天', tags:[{t:'风险', c:'mag'}],
+        act(){
+          if (Math.random() < 0.45) {
+            rest(2);
+            if (S.blessing >= 40) { S.blessing -= 40; return RES('小腿被撕开一道口子。你搭车到镇上打了疫苗，花了 40 福报，躺了两天。', [{label:'福报', v:'-40'} ]); }
+            S.alms -= Math.min(S.alms, 30);
+            return RES('小腿被撕开一道口子。没有疫苗，你用酒精烧了烧刀，咬着毛巾处理了伤口，躺了两天。', [{label:'布施值', v:'-30'} ]); }
+          return RES('你跑得比想象中快。它追到路口就停了，回头看一眼，像在笑你。');
+        } },
+    ],
+  },
+  {
+    id:'altitude', kind:'bad', w:7, cond: s => altAt(s.km) > 3700, title:'空气变薄',
+    body:'海拔四千七百米。你数着自己的心跳，像数一串不听话的念珠。太阳穴一下一下地跳。',
+    choices:[
+      { label:'吸氧', req:'oxygen', charges:true, note:'消耗 1 次氧气', tags:[{t:'道具', c:'cyan'}],
+        act(){ useCharge('oxygen'); return RES('氧气冲进肺里，世界重新有了边缘。你坐着吸了十分钟，站起来时像换了一副身体。'); } },
+      { label:'放慢脚步', note:'速度 -30%，持续约三天', tags:[{t:'减速', c:'off'}],
+        act(){ addBuff(0.7, 120, '高反'); return RES('你把每一步拆成两半来走。心跳慢慢退回胸腔里，不再敲耳朵。'); } },
+      { label:'下撤休整', note:'休整 2 天', tags:[{t:'休整', c:'off'}],
+        act(){ rest(2); return RES('你退到低处的一个道班。屋里有一张床，你睡得像一块沉下去的石头。'); } },
+    ],
+  },
+  {
+    id:'flat', kind:'bad', w:5, cond: s => (s.mode === 'bike' || s.mode === 'trike'), title:'爆胎',
+    body:'后轮在碎石上发出闷响，像谁在很远的地方叹了口气。车圈碾过地面，发出金属的哀鸣。',
+    choices:[
+      { label:'蹲下来补胎', req:'patch', note:'补胎工具派上用场', tags:[{t:'道具', c:'cyan'}],
+        act(){ return RES('你撬开外胎，摸到那枚细小的铁刺。补胎胶的味道很难闻，但轮子重新鼓起来的时候，你笑了。'); } },
+      { label:'搭一段顺风车', cost:{ bless:35 }, note:'花 35 福报，前进 30 公里', tags:[{t:'福报 -35', c:'mag'}, {t:'前进 30km', c:'cyan'}],
+        act(){ addProgress(30); return RES('一辆皮卡停下来。司机帮你把车扔进后斗，说前面三十公里都是碎石路。你坐在车斗里，看山往后跑。', [{label:'前进', v:'+30 km'} ]); } },
+      { label:'推着车走', note:'速度 -50%，持续约两天', tags:[{t:'减速', c:'off'}],
+        act(){ addBuff(0.5, 60, '推车'); return RES('你推着车走，链条在地上拖出一路火星。两天后遇到一个修车摊，老板摇头说，你这车也是拼的。'); } },
+    ],
+  },
+  {
+    id:'breakdown', kind:'bad', w:5, cond: s => (s.mode === 'tractor' || s.mode === 'trike' || s.mode === 'ox'), title:'抛锚',
+    body:'发动机咳了两声，熄了。四周只有风和经幡。你坐在驾驶位上，听见自己的呼吸在铁皮里回响。',
+    choices:[
+      { label:'拿出修车工具', req:'wrench', note:'修车工具免疫抛锚', tags:[{t:'道具', c:'cyan'}],
+        act(){ return RES('是一根松掉的油管。你拧紧它，擦了擦手上的油，发动机重新活过来，声音像一个老人清了清嗓子。'); } },
+      { label:'等路过的车', note:'休整 1 天', tags:[{t:'休整', c:'off'}],
+        act(){ rest(1); return RES('你等了一整天。傍晚有一辆货车停下来，司机用一根绳子把你的车拖到了下一个镇子。'); } },
+      { label:'弃车，重新徒步', note:'回到徒步，车以后还能取回', tags:[{t:'换徒步', c:'off'}],
+        act(){ setMode('walk', true); return RES('你把车推到路边，锁好，留了一张纸条。然后背上包，继续走。脚踩在地上的感觉，居然有点陌生。'); } },
+    ],
+  },
+  {
+    id:'lost', kind:'bad', w:6, cond: s => altAt(s.km) > 2500, title:'岔路',
+    body:'雾把山吞了。三条路，三条都像真的。手机上的箭头在原地打转，像一只找不到方向的虫。',
+    choices:[
+      { label:'展开经幡地图', req:'map', note:'地图免疫迷路', tags:[{t:'道具', c:'cyan'}],
+        act(){ return RES('地图上的经幡线在雾里微微发亮。你顺着它走，二十分钟后听见了水声。'); } },
+      { label:'问放牧的孩子', cost:{ alms:12 }, note:'布施值 -12', tags:[{t:'布施 -12', c:'mag'}],
+        act(){ return RES('孩子指了指最不像路的那条。你走过去，果然是对的。他收下钱，转身跑向一群牦牛。'); } },
+      { label:'跟着牦牛走', note:'一半概率绕路，一半概率走对', tags:[{t:'风险', c:'mag'}],
+        act(){
+          if (Math.random() < 0.5) { S.stats.extraKm += 18; rest(0.3); return RES('牦牛带你绕了十八公里的山坳。你跟着它们，最后从另一条沟里钻了出来。', [{label:'绕路', v:'+18 km'} ]); }
+          return RES('牦牛走的路比地图还准。你跟着它们翻过垭口，看见了远处的经幡。');
+        } },
+    ],
+  },
+  {
+    id:'cold', kind:'bad', w:5, cond: s => altAt(s.km) > 3300, title:'失温',
+    body:'手指先是不听使唤，然后是牙齿。你意识到，笑是不好的征兆。风从衣服的每一条缝里钻进来。',
+    choices:[
+      { label:'扎营生火', note:'休整 12 小时', tags:[{t:'休整', c:'off'}],
+        act(){ rest(0.5); return RES('你捡了半袋干牛粪，火苗很小，但够了。你把湿袜子贴在火边烤，闻到一股羊毛的焦味。'); } },
+      { label:'用铜暖炉', req:'stove', note:'暖炉护住心口', tags:[{t:'道具', c:'cyan'}],
+        act(){ return RES('暖炉贴在胸口，热量一点点渗进去。你走了两个小时，手指才重新长回自己身上。'); } },
+      { label:'继续走，走起来就暖了', note:'40% 概率生病，休整 3 天', tags:[{t:'风险', c:'mag'}],
+        act(){
+          if (Math.random() < 0.4) { rest(3); return RES('你在第二天早上起不来床。道班的师傅给你灌了姜汤，你烧了三天，梦见自己变成了一块冰。', [{label:'状态', v:'生病 · 休整 3 天'} ]); }
+          return RES('你走得很快，快到自己都害怕。半小时后，身体重新烧起来，像一台被强行启动的旧机器。');
+        } },
+    ],
+  },
+  {
+    id:'sand', kind:'bad', w:4, cond: s => altAt(s.km) < 3300, title:'沙墙',
+    body:'戈壁起风，天变成一块脏掉的铜。沙子打在脸上像细针，远处的山只剩下一个影子。',
+    choices:[
+      { label:'戴上防风斗篷', req:'cloak', note:'斗篷挡住沙尘', tags:[{t:'道具', c:'cyan'}],
+        act(){ return RES('你把斗篷的帽子压到眉毛，只留一条缝看路。沙子在布外面沙沙地走，像一群赶路的小虫。'); } },
+      { label:'背风蹲守', note:'休整约 8 小时', tags:[{t:'休整', c:'off'}],
+        act(){ rest(0.33); return RES('你蹲在一块风蚀岩后面，吃了半块压缩饼干。风停的时候，你从头发里抖出半斤沙。'); } },
+    ],
+  },
+  {
+    id:'hail', kind:'bad', w:4, title:'冰雹',
+    body:'豆大的冰粒砸在驮包上，像有人在天上撒石子。路面很快白了一层，踩上去咯吱响。',
+    choices:[
+      { label:'护住头，快走', note:'速度 -30%，持续约一天', tags:[{t:'减速', c:'off'}],
+        act(){ addBuff(0.7, 40, '冰雹'); return RES('你用背包顶在头上，跑了一公里。冰雹在包上敲出密集的鼓点，像一场没有观众的演出。'); } },
+      { label:'钻到岩壁下', note:'休整约 6 小时', tags:[{t:'休整', c:'off'}],
+        act(){ rest(0.25); return RES('岩壁下已经有一只冻僵的旱獭。你把它挪到里面一点，和它一起等天晴。'); } },
+      { label:'撑开油纸伞', req:'umbrella', note:'伞面挡住冰雹', tags:[{t:'道具', c:'cyan'}],
+        act(){ return RES('伞面被砸得砰砰响，但没有破。你举着它走，像举着一面不太结实的盾。'); } },
+    ],
+  },
+  {
+    id:'battery', kind:'bad', w:5, cond: s => s.km > 150, title:'离线',
+    body:'充电宝最后一点电量耗尽。屏幕黑下去，导航、经幡、音乐一起消失。世界突然很安静。',
+    choices:[
+      { label:'换一块充电宝', req:'power', note:'充电宝免疫断电', tags:[{t:'道具', c:'cyan'}],
+        act(){ return RES('屏幕重新亮起来的时候，你居然松了一口气。原来你已经习惯了那根看不见的线。'); } },
+      { label:'向货车司机借电', cost:{ bless:25 }, note:'福报 -25', tags:[{t:'福报 -25', c:'mag'}],
+        act(){ return RES('司机把逆变器插上，你的手机在驾驶室里充了半小时。他请你喝了一杯很甜的茶。'); } },
+      { label:'关掉设备，用脚记路', note:'速度 -20%，持续约一天', tags:[{t:'减速', c:'off'}],
+        act(){ addBuff(0.8, 60, '离线'); return RES('你把手机塞进包底。路突然变得很大，风声、水声、自己的脚步声，全都回来了。'); } },
+    ],
+  },
+  {
+    id:'flood', kind:'bad', w:4, cond: s => altAt(s.km) > 3000, title:'冰河',
+    body:'融水把路面漫成一条河，水底的石头上结着薄冰。水流很急，声音像一匹马在远处跑。',
+    choices:[
+      { label:'直接涉水', note:'一半概率湿鞋，速度下降', tags:[{t:'风险', c:'mag'}],
+        act(){
+          if (Math.random() < 0.5) { addBuff(0.75, 60, '湿鞋'); return RES('水比想象中深，没过膝盖。你上岸后鞋里灌满了冰水，走了两个小时才暖回来。', [{label:'减速', v:'2 天'} ]); }
+          return RES('你踩着石头跳过去，只在岸上留下两串湿脚印。回头看，河已经把脚印冲掉了。');
+        } },
+      { label:'绕到上游浅滩', note:'绕路 8 公里，休整 4 小时', tags:[{t:'绕路', c:'off'}],
+        act(){ S.stats.extraKm += 8; rest(0.15); return RES('上游有一片浅滩。你脱鞋过去，脚底被冰水刺得发麻，但安全。'); } },
+      { label:'请牦牛驮过去', cost:{ alms:20 }, note:'布施值 -20', tags:[{t:'布施 -20', c:'mag'}],
+        act(){ return RES('牧民把牦牛牵过来，你抓着牛尾巴过了河。牛背上的鞍子湿了，他摆摆手说没事。'); } },
+    ],
+  },
+
+  /* ------- 惊喜 ------- */
+  {
+    id:'hotspring', kind:'good', w:8, title:'野温泉',
+    body:'河滩上冒着白汽，硫磺味像一枚旧硬币。水温刚好，水底的石头被矿物质染成锈红色。',
+    choices:[
+      { label:'泡一会儿', note:'速度 +15%，持续三天；福报 +20', tags:[{t:'加速', c:'cyan'}, {t:'福报 +20', c:'mag'}],
+        act(){ addBuff(1.15, 120, '温泉'); gainBless(20); rest(0.15); return RES('你脱了鞋，把脚放进水里。那一瞬间，所有走路的疼都从脚底退到很远的地方。', [{label:'福报', v:'+20'} ]); } },
+      { label:'赶路，回头再说', note:'轻微福报 +5', tags:[{t:'福报 +5', c:'mag'}],
+        act(){ gainBless(5); return RES('你回头看了一眼那团白汽，继续走。有些好东西，错过了也会在心里冒一会儿热气。'); } },
+    ],
+  },
+  {
+    id:'companion', kind:'good', w:8, title:'同行者',
+    body:'一个磕长头的人从后面赶上来。他的护膝磨穿了，额头有一块常年磨出的茧。他说：一起走一段？',
+    choices:[
+      { label:'一起走', note:'速度 +20%，持续约三天', tags:[{t:'加速', c:'cyan'}],
+        act(){ addBuff(1.2, 100, '同行'); gainBless(15); unlockNpc('kneeler'); return RES('他三步一磕，你按自己的节奏走。你们不说话，但休息的时候，他分给你一块糌粑。', [{label:'福报', v:'+15'} ]); } },
+      { label:'各自走', note:'福报 +8', tags:[{t:'福报 +8', c:'mag'}],
+        act(){ gainBless(8); return RES('他冲你点点头，先走了。他的背影在公路上一起一伏，像一截被风吹动的经幡。'); } },
+    ],
+  },
+  {
+    id:'nomad', kind:'good', w:7, title:'牧人的帐篷',
+    body:'牛粪火很旺，老阿妈把酥油茶倒进你碗里，茶面上浮着一层金色的光。帐篷外，牦牛在雪地里拱草。',
+    choices:[
+      { label:'喝一碗再走', note:'布施值 +30，速度 +10%，休整片刻', tags:[{t:'布施 +30', c:'cyan'}, {t:'加速', c:'cyan'}],
+        act(){ S.alms += 30; addBuff(1.1, 60, '酥油茶'); rest(0.12); return RES('茶很咸，很烫。你喝完，老阿妈又给你添满。你把碗捧在手里，舍不得放下。', [{label:'布施值', v:'+30'} ]); } },
+      { label:'合十谢过', note:'福报 +15', tags:[{t:'福报 +15', c:'mag'}],
+        act(){ gainBless(15); return RES('你把手掌合起来，她笑着摆手。走出很远，你还闻得到牛粪火的味道。'); } },
+    ],
+  },
+  {
+    id:'rainbow', kind:'good', w:6, title:'雨后',
+    body:'云裂开一道缝，彩虹从山这头搭到山那头。你想起某个很久没联系的人，连他的声音都记不清了。',
+    choices:[
+      { label:'停下来看', note:'福报 +30', tags:[{t:'福报 +30', c:'mag'}],
+        act(){ gainBless(30); return RES('你站在路边，看了整整十分钟。彩虹慢慢淡下去，像有人把一幅画收走了。', [{label:'福报', v:'+30'} ]); } },
+      { label:'拍下来', note:'福报 +15，解锁一张明信片素材', tags:[{t:'福报 +15', c:'mag'}],
+        act(){ gainBless(15); S.flags.rainbow = true; return RES('你举着手机找了半天角度，最后拍到的只有半截。但你知道，另外半截在你眼睛里。', [{label:'福报', v:'+15'} ]); } },
+    ],
+  },
+  {
+    id:'sutra', kind:'good', w:6, title:'石缝里的经书',
+    body:'一页被雨泡软的经书卡在石缝里，字迹晕开，像有人在纸上哭过。纸边被风掀起来，又落回去。',
+    choices:[
+      { label:'收进怀里', note:'获得一枚经文碎片', tags:[{t:'经文 +1', c:'cyan'}],
+        act(){ const got = gainSutra(); gainBless(20); return RES(got ? '你把那页纸夹进笔记本。字已经看不清了，但你记住了它被风掀起来的样子。' : '你已经有这一页了。你还是把它抚平，夹回原处。', got ? [{label:'经文', v:'+1'}, {label:'福报', v:'+20'}] : [{label:'福报', v:'+20'} ]); } },
+      { label:'放回原处', note:'福报 +25', tags:[{t:'福报 +25', c:'mag'}],
+        act(){ gainBless(25); return RES('你把纸抚平，重新塞回石缝。风会接着读它。'); } },
+    ],
+  },
+  {
+    id:'theophany', kind:'good', w:5, cond: s => s.km > R.totalKm * 0.55, title:'神山显影',
+    body:'云层忽然退开。金字塔形的山体在夕阳里亮了一瞬，像有人在天边划着一根火柴。四面的雪脊同时亮起来。',
+    choices:[
+      { label:'跪下', note:'福报 +120，解锁圣迹', tags:[{t:'福报 +120', c:'mag'}],
+        act(){ gainBless(120); unlockSite('冈仁波齐'); flashScene(1); return RES('你跪在碎石上。膝盖很疼，但你没有起来。那一刻，你觉得山在看你，而你只是恰好抬头。', [{label:'福报', v:'+120'} ]); } },
+      { label:'站着看', note:'福报 +40', tags:[{t:'福报 +40', c:'mag'}],
+        act(){ gainBless(40); flashScene(0.6); return RES('你站着，手插在口袋里，像一个路过的人。但你的呼吸慢了半拍。', [{label:'福报', v:'+40'} ]); } },
+    ],
+  },
+  {
+    id:'tailwind', kind:'good', w:7, title:'顺风',
+    body:'风从背后推着你，经幡全部朝向同一个方向。云跑得很快，影子在地上追着你走。',
+    choices:[
+      { label:'借风赶路', note:'速度 +30%，持续约两天', tags:[{t:'加速', c:'cyan'}],
+        act(){ addBuff(1.3, 80, '顺风'); return RES('你几乎不用使劲。风把背包鼓成一张帆，你走得像个被放出去的风筝。'); } },
+      { label:'停下来，让风过去', note:'福报 +10', tags:[{t:'福报 +10', c:'mag'}],
+        act(){ gainBless(10); return RES('你站在路边，让风从耳边过去。它带走了一点什么，你说不清。'); } },
+    ],
+  },
+  {
+    id:'ride', kind:'good', w:6, cond: s => s.km > 40, title:'老乡的拖拉机',
+    body:'拖拉机斗里堆着青稞，司机拍了拍身边的空位。他要去前面的乡，顺路。',
+    choices:[
+      { label:'搭一程', note:'前进 35 公里', tags:[{t:'前进 35km', c:'cyan'}],
+        act(){ addProgress(35); return RES('你坐在青稞袋上，颠得像一袋土豆。司机大声说话，风把他的话吹散，你只听懂了“前面”。', [{label:'前进', v:'+35 km'} ]); } },
+      { label:'谢过，继续走', note:'福报 +10', tags:[{t:'福报 +10', c:'mag'}],
+        act(){ gainBless(10); return RES('你摆摆手。拖拉机开走了，留下一路灰尘。你拍了拍身上的土，继续走。'); } },
+    ],
+  },
+  {
+    id:'cybermonk', kind:'good', w:5, cond: s => s.km > 80, title:'赛博僧侣',
+    body:'一台人形机器人在太阳能充电桩旁合十。它的外壳被风沙磨花，胸腔里循环着一段古老的诵经声。电量只剩 3%。',
+    choices:[
+      { label:'与它对话', note:'随机获得一件行囊或福报', tags:[{t:'随机', c:'cyan'}],
+        act(){
+          const left = Object.keys(ITEMS).filter(k => !S.items[k]);
+          if (left.length && Math.random() < 0.55) {
+            const id = pick(left); S.items[id] = true; if (ITEMS[id].charges) S.itemCharges[id] = ITEMS[id].charges;
+            return RES(`它抬起头，说：施主，这件东西我带着也没用了。你收下了「${ITEMS[id].name}」。`, [{label:'行囊', v:ITEMS[id].name} ]);
+          }
+          gainBless(45);
+          return RES('它说了一段你听不懂的话，最后一句听懂了：路还长。你离开时，它又低下头去。', [{label:'福报', v:'+45'} ]);
+        } },
+      { label:'为它充一点电', cost:{ alms:10 }, note:'布施值 -10，福报 +50', tags:[{t:'福报 +50', c:'mag'}],
+        act(){ gainBless(50); return RES('你把充电线插进它后颈的接口。它的眼睛亮了一下，诵经声变得清楚了一点。它说：谢谢。', [{label:'福报', v:'+50'} ]); } },
+    ],
+  },
+  {
+    id:'yak', kind:'good', w:4, cond: s => altAt(s.km) > 3800, title:'野牦牛',
+    body:'一头野牦牛站在路中央，像一座黑色的山。它看了你一眼，鼻息在冷空气里结成两团白雾。',
+    choices:[
+      { label:'绕开它', note:'绕路 5 公里', tags:[{t:'绕路', c:'off'}],
+        act(){ S.stats.extraKm += 5; rest(0.05); return RES('你从下风口绕过去。它一直看着你，直到你走出它的领地。'); } },
+      { label:'等它先走', note:'休整 4 小时，福报 +10', tags:[{t:'福报 +10', c:'mag'}],
+        act(){ rest(0.17); gainBless(10); return RES('你蹲在路边等。它站了很久，最后慢吞吞地走进山里。你忽然觉得，是它给你让了路。', [{label:'福报', v:'+10'} ]); } },
+    ],
+  },
+  {
+    id:'stars', kind:'good', w:6, cond: s => s.km > 60, title:'银河',
+    body:'夜里没有云。银河像一条撒了盐的伤口，横在天上。四周安静得能听见自己眼睛眨动的声音。',
+    choices:[
+      { label:'躺下看一会儿', note:'福报 +35，速度 +8%', tags:[{t:'福报 +35', c:'mag'}],
+        act(){ gainBless(35); addBuff(1.08, 60, '星空'); return RES('你躺在防潮垫上，看了很久。有一颗流星划过，你来不及许愿，只是笑了。', [{label:'福报', v:'+35'} ]); } },
+      { label:'继续赶路', note:'福报 +10', tags:[{t:'福报 +10', c:'mag'}],
+        act(){ gainBless(10); return RES('你借着星光走夜路。脚下的石头被照得发白，像一条没有尽头的盐路。'); } },
+    ],
+  },
+  {
+    id:'cairn', kind:'good', w:5, title:'玛尼堆',
+    body:'前人堆的石堆上，每一块都刻着字。你摸到一块还带着体温的，不知道是谁刚放下。',
+    choices:[
+      { label:'添一块石头', note:'布施值 +15，福报 +10', tags:[{t:'布施 +15', c:'cyan'}],
+        act(){ S.alms += 15; gainBless(10); return RES('你在附近找了一块扁平的石头，放在最上面。石头有点晃，你又调整了一下。', [{label:'布施值', v:'+15'}, {label:'福报', v:'+10'} ]); } },
+      { label:'合十，绕一圈', note:'福报 +20', tags:[{t:'福报 +20', c:'mag'}],
+        act(){ gainBless(20); return RES('你绕着石堆走了一圈。风把上面的经幡吹得啪啪响，像有人在替你鼓掌。'); } },
+    ],
+  },
+];
+
+/* ---------- ambient ---------- */
+const AMBIENT = {
+  plain: [
+    '麦田退到身后，路面开始有了坡度。',
+    '路边的白杨把影子排成一列，像一段没有唱完的经。',
+    '小卖部的灯亮着。老板娘问你去哪儿，你说，去山那边。',
+    '一辆长途车从身边过去，车窗里有人在看你。',
+    '油菜花田的边缘，停着一只很白的蝴蝶。',
+  ],
+  hill: [
+    '雾从山谷里漫上来，先吞掉电线杆，再吞掉你。',
+    '茶园的垄沟像指纹，一圈一圈绕着山。',
+    '路过一个没有人的候车亭，椅子上落着松针。',
+    '溪水在桥下响，声音里有一点铁的味道。',
+  ],
+  mtn: [
+    '山开始变高，云开始变低。你走在它们中间。',
+    '路边出现第一条经幡，颜色被晒得很淡。',
+    '一辆货车鸣笛过去，回声在峡谷里转了三圈。',
+    '你数着路边的公里桩，数着数着就忘了数到几。',
+  ],
+  plateau: [
+    '草甸一直铺到天边，牦牛像撒在上面的黑豆。',
+    '海拔让天空变近，云影从脸上直接走过去。',
+    '风里有酥油和牛粪火的味道。',
+    '一处无人的帐篷，门帘被风吹得一掀一掀。',
+    '你看见鹰。它几乎不扇翅膀，只是挂在风里。',
+  ],
+  snow: [
+    '雪线以上没有树。石头和雪，就是全部。',
+    '每走十步，你就要停下来喘一次。',
+    '远处的雪山一直在那里，像一个不说话的答案。',
+    '风把雪吹成一条条横线，世界像一张没信号的电视。',
+  ],
+};
+
+/* ============================================================
+   ROUTE
+   ============================================================ */
+let R = null;
+
+function buildRoute(start) {
+  const totalKm = hav(start.lat, start.lon, CFG.DEST.lat, CFG.DEST.lon);
+  const N = clamp(Math.round(totalKm / 4), 360, 960);
+  const pts = [];
+  const seed = Math.abs(Math.round(start.lon * 7 + start.lat * 13)) + 1;
+  const nz = mulberry32(seed);
+  for (let i = 0; i <= N; i++) {
+    const f = i / N;
+    const [lat, lon] = gcPoint(start.lat, start.lon, CFG.DEST.lat, CFG.DEST.lon, f);
+    let alt = start.alt + (CFG.DEST.baseAlt - start.alt) * Math.pow(f, 1.55);
+    alt += Math.sin(f * 31 + seed) * 110 * (0.2 + f) + Math.sin(f * 9.5 + 2.1) * 160 * f + (nz() - 0.5) * 40;
+    if (alt < 0) alt = 0;
+    pts.push({ f, lat, lon, km: totalKm * f, alt: Math.round(alt) });
+  }
+  const pointsFlat = [];
+  CITIES.forEach(([name, prov, lon, lat, alt]) => pointsFlat.push({ name, prov, lon, lat, alt, type: '城', id: 'city:' + name }));
+  LANDMARKS.forEach(([name, type, lon, lat, alt]) => pointsFlat.push({ name, prov: '', lon, lat, alt, type, id: 'site:' + name }));
+
+  // 用沿线真实城镇/垭口海拔校正地形剖面
+  const anchors = [];
+  for (const p of pointsFlat) {
+    let bd = 1e9, bi = 0;
+    for (let i = 0; i <= N; i += 3) {
+      const d = hav(p.lat, p.lon, pts[i].lat, pts[i].lon);
+      if (d < bd) { bd = d; bi = i; }
+    }
+    if (bd <= 50) anchors.push([bi, p.alt]);
+  }
+  for (const [i, alt] of anchors) {
+    pts[i].alt = Math.round(alt * 0.72 + pts[i].alt * 0.28);
+  }
+  for (let pass = 0; pass < 2; pass++) {
+    const clone = pts.map(p => p.alt);
+    for (let i = 1; i < N; i++) pts[i].alt = Math.round((clone[i - 1] + clone[i] * 2 + clone[i + 1]) / 4);
+  }
+
+  const cands = [];
+  for (const p of pointsFlat) {
+    let bd = 1e9, bi = 0;
+    for (let i = 0; i <= N; i += 4) {
+      const d = hav(p.lat, p.lon, pts[i].lat, pts[i].lon);
+      if (d < bd) { bd = d; bi = i; }
+    }
+    if (bd <= 38 && pts[bi].km > 18) {
+      cands.push({ name: p.name, prov: p.prov, type: p.type, id: p.id, km: pts[bi].km, alt: p.alt, d: bd });
+    }
+  }
+  cands.sort((a, b) => a.km - b.km);
+  const waypoints = [{ name: start.name, prov: start.prov || '', type: 'start', id: 'start', km: 0, alt: start.alt }];
+  let last = -999;
+  for (const c of cands) {
+    if (c.km - last < 16) continue;
+    waypoints.push(c); last = c.km;
+  }
+  waypoints.push({ name: CFG.DEST.name, prov: '藏', type: 'dest', id: 'dest', km: totalKm, alt: CFG.DEST.baseAlt });
+  waypoints.sort((a, b) => a.km - b.km);
+
+  return { totalKm, pts, waypoints, start };
+}
+
+function altAt(km) {
+  if (!R) return 400;
+  const t = clamp(km / R.totalKm, 0, 1);
+  const idx = t * (R.pts.length - 1);
+  const i = Math.floor(idx), j = Math.min(R.pts.length - 1, i + 1);
+  return lerp(R.pts[i].alt, R.pts[j].alt, idx - i);
+}
+function regionOf(alt) {
+  if (alt < 700) return 'plain';
+  if (alt < 1800) return 'hill';
+  if (alt < 3500) return 'mtn';
+  if (alt < 4400) return 'plateau';
+  return 'snow';
+}
+function nearestCity(lat, lon) {
+  let best = null;
+  for (const [name, prov, clon, clat, alt] of CITIES) {
+    const d = hav(lat, lon, clat, clon);
+    if (!best || d < best.d) best = { name, prov, lon: clon, lat: clat, alt, d };
+  }
+  return best;
+}
+function nearestGateway(lat, lon) {
+  let best = null;
+  for (const gw of GATEWAYS) {
+    const c = CITIES.find(c => c[0] === gw);
+    if (!c) continue;
+    const d = hav(lat, lon, c[3], c[2]);
+    if (!best || d < best.d) best = { name: c[0], prov: c[1], lon: c[2], lat: c[3], alt: c[4], d, overseas: true };
+  }
+  return best;
+}
+function insideChina(lat, lon) {
+  return lon >= 73 && lon <= 135.5 && lat >= 18 && lat <= 54.5;
+}
+
+/* ============================================================
+   STATE
+   ============================================================ */
+let S = null;
+let memorySave = null;
+
+function newState(start) {
+  return {
+    v: CFG.VERSION,
+    createdAt: Date.now(),
+    lastAt: Date.now(),
+    start,
+    mode: 'walk',
+    km: 0,
+    totalKm: R.totalKm,
+    alms: 30,
+    blessing: 0,
+    items: {},
+    itemCharges: {},
+    modes: { walk: true },
+    day: 1,
+    hour: 6,
+    date: todayISO(),
+    weather: 'clear',
+    buff: null,
+    nextEventKm: rnd(18, 26),
+    nextNpcKm: rnd(9, 13),
+    codex: { npc: [], weather: [], site: [], sutra: [] },
+    seen: [],
+    stats: { walkKm: 0, rideKm: 0, given: 0, givenCount: 0, events: 0, restDays: 0, extraKm: 0, playSec: 0, sessions: 1 },
+    log: [],
+    recent: [],
+    titleIdx: 0,
+    finished: false,
+    traveling: false,
+    modal: null,
+    npc: null,
+    settings: { sound: true, speed: 2 },
+    flags: {},
+    daily: { date: todayISO(), got: false },
+    gheeDay: 0,
+  };
+}
+
+function save() {
+  if (!S || window.__DEMO) return;
+  try {
+    const data = JSON.stringify(S);
+    localStorage.setItem(CFG.SAVE_KEY, data);
+    memorySave = data;
+  } catch (e) { memorySave = JSON.stringify(S); }
+}
+function loadSave() {
+  let raw = null;
+  try { raw = localStorage.getItem(CFG.SAVE_KEY); } catch (e) {}
+  if (!raw) raw = memorySave;
+  if (!raw) return null;
+  try {
+    const s = JSON.parse(raw);
+    if (!s || s.v !== CFG.VERSION || !s.start) return null;
+    R = buildRoute(s.start);
+    s.modal = null;
+    s.npc = null;
+    s.traveling = false;
+    s.settings = s.settings || { sound: true, speed: 1 };
+    return s;
+  } catch (e) { return null; }
+}
+function hasSave() {
+  try { return !!localStorage.getItem(CFG.SAVE_KEY); } catch (e) { return !!memorySave; }
+}
+function clearSave() {
+  try { localStorage.removeItem(CFG.SAVE_KEY); } catch (e) {}
+  memorySave = null;
+}
+
+/* ============================================================
+   SIM
+   ============================================================ */
+function hasItem(id) { return !!(S && S.items[id]); }
+function useCharge(id) {
+  if (!S.itemCharges[id]) return false;
+  S.itemCharges[id] = Math.max(0, S.itemCharges[id] - 1);
+  return true;
+}
+function itemCharges(id) { return S.itemCharges[id] || 0; }
+
+function weatherMul() {
+  const w = WEATHERS[S.weather];
+  let p = 1 - w.speed;
+  if (w.counter && hasItem(w.counter)) p *= 0.45;
+  return 1 - p;
+}
+function currentDailyKm() {
+  let m = MODES[S.mode].kmDay;
+  m *= weatherMul();
+  if (S.buff && S.km < S.buff.untilKm) m *= S.buff.mul;
+  if (hasItem('ghee') && S.gheeDay === S.day) m *= 1.08;
+  const night = S.hour >= 20 || S.hour < 5;
+  if (night && !hasItem('lamp')) m *= 0.82;
+  return m;
+}
+function addBuff(mul, km, name) {
+  S.buff = { mul, untilKm: S.km + km, name };
+}
+function gainBless(n) {
+  const add = Math.round(n * (hasItem('prayer') ? 1.2 : 1));
+  S.blessing += add;
+  return add;
+}
+function gainSutra() {
+  const left = SUTRA.filter(s => !S.codex.sutra.includes(s.id));
+  if (!left.length) return false;
+  const s = pick(left);
+  S.codex.sutra.push(s.id);
+  return s;
+}
+function unlockNpc(id) {
+  if (!S.codex.npc.includes(id)) S.codex.npc.push(id);
+}
+function unlockSite(name) {
+  if (!S.codex.site.includes(name)) S.codex.site.push(name);
+}
+function unlockWeather(id) {
+  if (!S.codex.weather.includes(id)) S.codex.weather.push(id);
+}
+
+function rollWeather() {
+  const month = new Date(S.date + 'T12:00:00').getMonth() + 1;
+  const alt = altAt(S.km);
+  const season = (month === 12 || month <= 2) ? 'winter' : (month <= 5 ? 'spring' : (month <= 8 ? 'summer' : 'autumn'));
+  const mods = { clear: 30, cloud: 16, rain: 8, storm: 3, wind: 7, snow: 0, blizzard: 0, sand: 0, hail: 1.5, fog: 5, cold: 0, heat: 0 };
+  if (season === 'winter') { mods.clear = 20; mods.snow = 14; mods.blizzard = 6; mods.cold = 10; mods.wind = 12; mods.fog = 6; mods.sand = 4; }
+  if (season === 'spring') { mods.rain = 13; mods.wind = 14; mods.sand = 6; mods.hail = 4; mods.snow = 2; }
+  if (season === 'summer') { mods.rain = 16; mods.storm = 8; mods.heat = 7; mods.hail = 3; mods.fog = 4; }
+  if (season === 'autumn') { mods.clear = 32; mods.cloud = 18; mods.wind = 9; mods.fog = 7; }
+  if (alt > 4200) { mods.snow += 14; mods.blizzard += 8; mods.wind += 10; mods.hail += 4; mods.rain -= 3; mods.heat = 0; }
+  else if (alt > 3200) { mods.snow += 5; mods.wind += 5; mods.cold += 2; }
+  if (alt < 900) { mods.snow = 0; mods.blizzard = 0; mods.cold = 0; mods.sand += 3; }
+  const list = Object.keys(mods).map(id => ({ id, w: Math.max(0, mods[id]) })).filter(x => x.w > 0);
+  const total = list.reduce((a, b) => a + b.w, 0);
+  let r = Math.random() * total;
+  let out = list[0].id;
+  for (const x of list) { if ((r -= x.w) <= 0) { out = x.id; break; } }
+  if (out === S.weather && Math.random() < 0.7) {
+    const alt2 = list.filter(x => x.id !== S.weather);
+    const t2 = alt2.reduce((a, b) => a + b.w, 0);
+    let rr = Math.random() * t2;
+    for (const x of alt2) { if ((rr -= x.w) <= 0) { out = x.id; break; } }
+  }
+  S.weather = out;
+  unlockWeather(out);
+  return out;
+}
+
+function newDay() {
+  const w = rollWeather();
+  S.gheeDay = S.day;
+  addLog(`第 ${S.day} 天 · ${WEATHERS[w].name} · ${REGION_NAMES[regionOf(altAt(S.km))]}`, 'day');
+  toast(`第 ${S.day} 天`, `天象：${WEATHERS[w].name} · ${REGION_NAMES[regionOf(altAt(S.km))]}`, 'amber');
+}
+
+function rest(days) {
+  if (days <= 0) return;
+  S.stats.restDays += days;
+  let h = days * 24;
+  S.hour += h;
+  while (S.hour >= 24) { S.hour -= 24; S.day++; S.date = addDaysISO(S.date, 1); newDay(); }
+  addLog(`休整了 ${days < 1 ? Math.round(days * 24) + ' 小时' : days + ' 天'}`, 'rest');
+}
+
+function addProgress(km) {
+  const before = S.km;
+  S.km = Math.min(S.totalKm, S.km + km);
+  S.traveled = (S.traveled || 0) + km;
+  S.stats[ S.mode === 'walk' ? 'walkKm' : 'rideKm' ] += km;
+  S.alms += km * MODES[S.mode].alms;
+  checkProgress(before, true);
+}
+
+function advance(days) {
+  if (!S || S.finished) return;
+  const before = S.km;
+  const dkm = currentDailyKm() * days;
+  S.km = Math.min(S.totalKm, S.km + dkm);
+  S.traveled = (S.traveled || 0) + dkm;
+  if (S.mode === 'walk') S.stats.walkKm += dkm; else S.stats.rideKm += dkm;
+  S.alms += dkm * MODES[S.mode].alms;
+  S.hour += days * 24;
+  while (S.hour >= 24) { S.hour -= 24; S.day++; S.date = addDaysISO(S.date, 1); newDay(); }
+  checkProgress(before);
+}
+
+function checkProgress(before, fromEvent) {
+  if (!S || S.finished) return;
+  if (S.km >= S.totalKm) { arrive(); return; }
+  // waypoints
+  for (const w of R.waypoints) {
+    if (w.km > before && w.km <= S.km && !S.seen.includes(w.id)) {
+      S.seen.push(w.id);
+      onWaypoint(w);
+    }
+  }
+  // 50km stones
+  const a = Math.floor(before / 50), b = Math.floor(S.km / 50);
+  if (b > a) {
+    for (let m = a + 1; m <= b; m++) {
+      if (m * 50 >= S.totalKm) break;
+      addLog(`第 ${m * 50} 公里 · 玛尼石 +1`, 'stone');
+      S.blessing += 4;
+    }
+  }
+  // 100km toast + title
+  const a100 = Math.floor(before / 100), b100 = Math.floor(S.km / 100);
+  if (b100 > a100) {
+    toast(`第 ${b100 * 100} 公里`, remainingText(), 'cyan');
+    addLog(`第 ${b100 * 100} 公里 · 你仍在路上`, 'mile');
+  }
+  const ti = TITLES.reduce((acc, t, i) => (S.km >= t[0] ? i : acc), 0);
+  if (ti > S.titleIdx) {
+    S.titleIdx = ti;
+    toast('称号 · ' + TITLES[ti][1], `第 ${Math.round(S.km)} 公里`, 'mag');
+    addLog(`你被称作「${TITLES[ti][1]}」`, 'title');
+  }
+  if (!fromEvent && !S.modal && !S.npc) {
+    if (S.km >= S.nextEventKm) { openEvent(); return; }
+    if (S.km >= S.nextNpcKm) { openNpc(); return; }
+  }
+}
+
+function onWaypoint(w) {
+  const tag = { start: '出发', dest: '抵达', 城: '经过', 驿: '古道', 湖: '圣湖', 寺: '寺院', 峰: '雪山', 垭: '垭口' }[w.type] || '经过';
+  addLog(`${tag} · ${w.name}${w.alt ? ' · ' + fmt0(w.alt) + 'm' : ''}`, 'place');
+  if (['湖', '寺', '峰', '垭'].includes(w.type)) {
+    unlockSite(w.name);
+    S.blessing += 12;
+    toast('圣迹 · ' + w.name, `${tag} · 海拔 ${fmt0(w.alt)} 米`, 'amber');
+  }
+}
+
+function remainingText() {
+  const left = Math.max(0, S.totalKm - S.km);
+  return `距${CFG.DEST.name} ${fmt0(left)} 公里 · 第 ${S.day} 天`;
+}
+
+function addLog(text, kind) {
+  if (!S) return;
+  S.log.push({ t: `${S.day}`, text, kind: kind || 'note' });
+  if (S.log.length > 120) S.log.shift();
+  if (typeof UI !== 'undefined' && UI.renderLog) UI.renderLog();
+}
+
+function arrivalInfo() {
+  return {
+    km: S.km, days: S.day, given: Math.round(S.stats.given), blessing: Math.round(S.blessing),
+    npc: S.codex.npc.length, sutra: S.codex.sutra.length, site: S.codex.site.length,
+    walkKm: S.stats.walkKm, rideKm: S.stats.rideKm, extra: S.stats.extraKm,
+  };
+}
+
+
+/* ============================================================
+   LOGIC — 事件 / 布施 / 交易 / 启程 / 抵达
+   ============================================================ */
+
+const NPC_REPLY = {
+  kneeler: '他没有接钱，先把手掌合起来，额头触地。然后把钱折好，塞进胸前的布袋。',
+  blindman: '他把琴盒推近一点，让你自己放。琴弦又响了一下，像在替他说谢谢。',
+  dog: '它低头吃了两口，又抬头看你。你把剩下的糌粑放在石头上，它没有跟上来。',
+  oldwoman: '她把转经筒交到你手里，让你替她转了三圈。筒身很暖，像刚从她怀里拿出来。',
+  student: '他接过钱，跑去路边的修车摊。链条装回去的时候，他冲你比了个大拇指。',
+  tourist: '他的同伴正好赶回来。你还是把钱留下了，他们把随身的一板葡萄糖塞给你。',
+  monk: '它用机械的手指接过钱，合十，说：愿你路上少风。胸腔里的诵经声忽然清楚了。',
+  child: '他把手串塞进你手里，转身就跑。跑出十几步，又回头喊了一声：谢谢！',
+  keeper: '他没收，指了指前面的路，说：那段有落石，走外侧。钱最后被他塞回你口袋。',
+  family: '男人接过钱，女人把婴儿抱低一点，让你看了一眼。孩子脸红红的，睡着了。',
+  photographer: '他让你看取景器。屏幕里，雪山正在变金。他说，你看，等到了。',
+  returner: '他把钱收下，说他许的愿是：明年还能再来。',
+  teacher: '她把钱夹进课本里，说正好缺一盒粉笔。山里的孩子，粉笔用得很快。',
+  courier: '他愣了一下，说不用不用。你还是塞给他。他骑车走了，背影很快消失在拐弯处。',
+};
+
+function weightedPick(list) {
+  const total = list.reduce((a, b) => a + (b.w || 1), 0);
+  let r = Math.random() * total;
+  for (const x of list) { if ((r -= (x.w || 1)) <= 0) return x; }
+  return list[list.length - 1];
+}
+
+function pickEvent() {
+  let pool = EVENTS.filter(e => !e.cond || e.cond(S));
+  const recent = S.recent.slice(-4);
+  const fresh = pool.filter(e => !recent.includes(e.id));
+  const src = fresh.length ? fresh : pool;
+  const bad = src.filter(e => e.kind === 'bad');
+  const good = src.filter(e => e.kind === 'good');
+  const wantGood = Math.random() < 0.42;
+  let list = wantGood ? good : bad;
+  if (!list.length) list = src;
+  return weightedPick(list);
+}
+
+function openEvent() {
+  if (S.modal || S.finished) return;
+  const ev = pickEvent();
+  if (!ev) return;
+  S.stats.events++;
+  S.modal = {
+    kind: 'event', evId: ev.id, kicker: ev.kind === 'bad' ? '无常 · 路上的事' : '惊喜 · 路上的事',
+    title: ev.title, body: ev.body, wasTraveling: S.traveling,
+    choices: ev.choices.map(c => ({ ...c })),
+    after: null,
+  };
+  S.modal.after = () => {
+    S.nextEventKm = S.km + rnd(58, 96);
+    S.recent.push(ev.id);
+    if (S.recent.length > 12) S.recent.shift();
+  };
+  UI.renderModal();
+  save();
+}
+
+function openNpc() {
+  if (S.modal || S.finished) return;
+  const fresh = NPCS.filter(n => !S.codex.npc.includes(n.id));
+  const npc = pick(fresh.length ? fresh : NPCS);
+  S.npc = npc;
+  const canGive = S.alms >= npc.need;
+  S.modal = {
+    kind: 'npc', kicker: '路边 · 有人', title: npc.name, body: npc.line,
+    wasTraveling: S.traveling, npcId: npc.id,
+    choices: [
+      {
+        label: `布施 ${npc.need} 布施值`, note: '他会记得你，你也会。',
+        tags: [{ t: `布施 -${npc.need}`, c: 'mag' }, { t: '福报 +', c: 'cyan' }],
+        usable: canGive,
+        act: () => giveAlms(npc),
+      },
+      {
+        label: '合十，继续走', note: '不布施也能走过去。',
+        tags: [{ t: '福报 +5', c: 'cyan' }],
+        act: () => { gainBless(5); addLog(`合十 · ${npc.name}`, 'npc'); return RES('你把手掌合起来，点了点头。走过去很远，你还记得他的样子。', [{ label: '福报', v: '+5' }]); },
+      },
+    ],
+    after: () => { S.nextNpcKm = S.km + rnd(32, 62); S.npc = null; },
+  };
+  UI.renderModal();
+  save();
+}
+
+function giveAlms(npc) {
+  if (S.alms < npc.need) return RES('你的布施值不够。');
+  S.alms -= npc.need;
+  S.stats.given += npc.need;
+  S.stats.givenCount++;
+  const add = gainBless(npc.need * 1.5 + 6);
+  unlockNpc(npc.id);
+  addLog(`布施 ${npc.need} · ${npc.name}`, 'npc');
+  const rewards = [{ label: '福报', v: '+' + add }, { label: '图鉴', v: npc.name }];
+  let extra = '';
+  // 偶尔的回礼
+  if (Math.random() < 0.22) {
+    const left = Object.keys(ITEMS).filter(k => !S.items[k]);
+    if (left.length) {
+      const id = pick(left);
+      S.items[id] = true;
+      if (ITEMS[id].charges) S.itemCharges[id] = ITEMS[id].charges;
+      extra = `临走时，他把「${ITEMS[id].name}」塞给了你。`;
+      rewards.push({ label: '行囊', v: ITEMS[id].name });
+    }
+  } else if (Math.random() < 0.18) {
+    const s = gainSutra();
+    if (s) { extra = `他念了一句：${s.line}`; rewards.push({ label: '经文', v: s.name }); }
+  }
+  return RES((NPC_REPLY[npc.id] || '他收下了。') + (extra ? ' ' + extra : ''), rewards);
+}
+
+function applyChoice(choice) {
+  if (!S.modal || S.modal.kind === 'result') return;
+  if (choice.usable === false) return;
+  if (choice.req && !hasItem(choice.req)) return;
+  if (choice.charges && itemCharges(choice.req) <= 0) return;
+  if (choice.cost && choice.cost.alms && S.alms < choice.cost.alms) return;
+  if (choice.cost && choice.cost.bless && S.blessing < choice.cost.bless) return;
+  if (choice.cost) {
+    if (choice.cost.alms) S.alms -= choice.cost.alms;
+    if (choice.cost.bless) S.blessing -= choice.cost.bless;
+  }
+  const after = S.modal.after;
+  const kicker = S.modal.kicker;
+  const title = S.modal.title;
+  let res;
+  try { res = choice.act() || RES(''); } catch (e) { res = RES('风太大了，你什么也没做成。'); }
+  S.modal = { kind: 'result', kicker, title: '后来', body: res.text, rewards: res.rewards || [], after, from: title };
+  UI.renderModal();
+  save();
+}
+
+function finishModal() {
+  if (!S.modal) return;
+  const m = S.modal;
+  if (m.kind === 'result' && m.after) { try { m.after(); } catch (e) {} }
+  closeModal();
+}
+
+function closeModal() {
+  if (!S.modal) return;
+  const was = S.modal.wasTraveling;
+  S.modal = null;
+  S.npc = null;
+  if (was && !S.finished) S.traveling = true;
+  UI.renderAll();
+  save();
+}
+
+/* ---------- shop ---------- */
+function buyItem(id) {
+  const it = ITEMS[id];
+  if (!it) return;
+  if (S.blessing < it.price) { toast('福报不足', `还需要 ${it.price - Math.round(S.blessing)} 福报`, 'amber'); return; }
+  S.blessing -= it.price;
+  const wasOwned = !!S.items[id];
+  S.items[id] = true;
+  if (it.charges) S.itemCharges[id] = (S.itemCharges[id] || 0) + it.charges;
+  addLog(`${wasOwned ? '补充' : '结缘'} · ${it.name}`, 'item');
+  toast(wasOwned ? '补充行囊' : '结缘', it.name + (it.charges ? ` · ${it.charges} 次` : ''), 'cyan');
+  UI.renderDrawer();
+  UI.renderHUD();
+  save();
+}
+
+function buyMode(id) {
+  const m = MODES[id];
+  if (!m || S.modes[id]) return;
+  if (S.alms < m.cost) { toast('布施值不足', `还需要 ${Math.ceil(m.cost - S.alms)} 布施值，多走一走`, 'mag'); return; }
+  S.alms -= m.cost;
+  S.modes[id] = true;
+  addLog(`结缘坐骑 · ${m.name}`, 'mode');
+  toast('结缘坐骑', m.name + ' · 从此路短了一截', 'mag');
+  setMode(id, true);
+  UI.renderDrawer();
+  save();
+}
+
+function setMode(id, silent) {
+  if (!S.modes[id]) return false;
+  if (S.mode === id) return false;
+  S.mode = id;
+  addLog(`换乘 · ${MODES[id].name}`, 'mode');
+  if (!silent) toast('换乘', MODES[id].name, 'cyan');
+  UI.renderHUD();
+  UI.renderDrawer && UI.renderDrawer();
+  save();
+  return true;
+}
+
+/* ---------- journey ---------- */
+function begin(start) {
+  R = buildRoute(start);
+  S = newState(start);
+  S.settings.sound = UI.soundOn;
+  S.settings.speed = 2;
+  S.traveling = true;
+  S.flags.started = true;
+  UI.hideIntro();
+  UI.renderAll();
+  Scene.reset();
+  save();
+  toast('启程', `${start.name} · 距${CFG.DEST.name} ${fmt0(R.totalKm)} 公里`, 'cyan');
+  addLog(`从 ${start.name} 出发，目标是${CFG.DEST.name}。`, 'start');
+  addLog('第一步 · 从此刻开始', 'start');
+  UI.renderLog();
+}
+
+function resumeGame() {
+  UI.hideIntro();
+  UI.renderAll();
+  Scene.reset();
+  checkDaily();
+  toast('继续行脚', `你停在 ${fmt0(S.km)} 公里处 · ${regionName()}`, 'cyan');
+  save();
+}
+
+function checkDaily() {
+  if (!S) return;
+  const today = todayISO();
+  if (S.daily.date !== today) {
+    S.daily = { date: today, got: true };
+    gainBless(18);
+    addLog('晨钟 · 今日福报 +18', 'daily');
+    setTimeout(() => toast('晨钟', '今日福报 +18 · 山一直在', 'amber'), 900);
+  }
+}
+
+function regionName() {
+  return REGION_NAMES[regionOf(altAt(S.km))];
+}
+
+function toggleTravel() {
+  if (!S) return;
+  if (S.finished) return;
+  if (S.modal) return;
+  S.traveling = !S.traveling;
+  if (S.traveling && !S.flags.started) {
+    S.flags.started = true;
+    addLog('第一步 · 从此刻开始', 'start');
+  }
+  UI.updateTravelButton();
+  save();
+}
+
+function setSpeed(n) {
+  if (!S) return;
+  S.settings.speed = n;
+  UI.updateSpeed();
+  save();
+}
+
+function simTick(dt) {
+  if (!S || S.modal || S.finished) return;
+  if (!S.traveling) return;
+  S.stats.playSec += dt;
+  advance(dt * S.settings.speed / CFG.SECONDS_PER_DAY);
+}
+
+function arrive() {
+  if (!S || S.finished) return;
+  S.finished = true;
+  S.traveling = false;
+  S.km = S.totalKm;
+  addLog('抵达 · 冈仁波齐', 'arrive');
+  S.modal = { kind: 'arrive', wasTraveling: false };
+  flashScene(1);
+  UI.renderModal();
+  UI.renderAll();
+  save();
+}
+
+function restartJourney() {
+  clearSave();
+  const root = document.getElementById('overlayRoot');
+  if (root) root.innerHTML = '';
+  UI.closeDrawer();
+  S = null;
+  R = null;
+  UI.showIntroWelcome();
+}
+
+
+/* ============================================================
+   SCENE — 2.5D 赛博朝圣风景
+   ============================================================ */
+const Scene = (() => {
+  const cv = document.getElementById('scene');
+  const ctx = cv.getContext('2d');
+  let W = 0, H = 0, DPR = 1;
+  let ridges = [];
+  let stars = [], rain = [], snow = [], dust = [], hail = [], windP = [];
+  let time = 0, visHour = 18.15, flash = 0, reveal = 0, lastRegion = '';
+  let walkPhase = 0;
+
+  function rand(seed) { return mulberry32(seed); }
+  const rgb = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+  const mixc = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+
+  const SKY = [
+    [0.0, [3, 5, 15], [7, 10, 22], [14, 18, 36]],
+    [4.6, [7, 9, 24], [18, 22, 44], [52, 44, 76]],
+    [6.2, [22, 26, 58], [86, 68, 110], [232, 132, 96]],
+    [7.6, [22, 50, 82], [66, 108, 140], [172, 196, 204]],
+    [12.0, [22, 60, 102], [62, 120, 158], [146, 188, 206]],
+    [16.6, [24, 36, 72], [82, 74, 106], [220, 146, 112]],
+    [18.2, [14, 14, 36], [64, 34, 68], [232, 104, 96]],
+    [19.4, [6, 7, 18], [24, 22, 48], [52, 38, 66]],
+    [24.0, [3, 5, 15], [7, 10, 22], [14, 18, 36]],
+  ];
+
+  const TINT = {
+    clear: null, cloud: [110, 120, 140, .18], rain: [70, 88, 108, .34], storm: [52, 62, 82, .48],
+    snow: [180, 196, 216, .26], blizzard: [196, 208, 224, .46], sand: [176, 146, 104, .34],
+    hail: [124, 144, 164, .32], fog: [146, 156, 172, .48], cold: [96, 116, 146, .24],
+    heat: [190, 150, 110, .2], wind: [110, 132, 154, .16],
+  };
+
+  function buildStars() {
+    stars = [];
+    for (let i = 0; i < 170; i++) {
+      stars.push({ x: Math.random(), y: Math.random() * 0.62, r: rnd(0.4, 1.6), p: rnd(0, 6.28), sp: rnd(0.4, 1.4) });
+    }
+  }
+
+  function buildRidges() {
+    const region = S ? regionOf(altAt(S.km)) : 'mtn';
+    const seedBase = S ? Math.round(S.start.lon * 3 + S.start.lat * 7) : 913;
+    const amps = { plain: [.055, .075, .10], hill: [.10, .13, .19], mtn: [.155, .19, .26], plateau: [.135, .17, .24], snow: [.20, .235, .30] };
+    const bases = { plain: [.556, .606, .72], hill: [.552, .602, .71], mtn: [.545, .596, .705], plateau: [.542, .593, .70], snow: [.538, .590, .695] };
+    const a = amps[region] || amps.mtn, b = bases[region] || bases.mtn;
+    ridges = [];
+    for (let l = 0; l < 3; l++) {
+      const n = 120;
+      const rnd = rand(seedBase + l * 77 + region.length * 13);
+      const count = region === 'plain' ? 3 : (region === 'snow' ? 4 : 5);
+      const peaks = [];
+      for (let k = 0; k < count; k++) {
+        peaks.push({
+          x: -0.10 + (k + 0.15 + rnd() * 0.7) / count * 1.2,
+          h: 0.52 + rnd() * 0.48,
+          w: region === 'plain' ? 0.16 + rnd() * 0.1 : 0.05 + rnd() * 0.09,
+        });
+      }
+      const pts = [];
+      for (let i = 0; i <= n; i++) {
+        const x = -0.16 + (i / n) * 1.32;
+        let h = 0.10 + 0.10 * Math.sin(x * 8.5 + seedBase * 0.3 + l * 1.8);
+        for (const p of peaks) {
+          const d = (x - p.x) / p.w;
+          h = Math.max(h, p.h * Math.exp(-d * d));
+        }
+        h += 0.012 * Math.sin(x * 61 + l * 3.1);
+        h = clamp(h, 0, 1);
+        if (region === 'snow' || region === 'plateau') h = 1 - Math.pow(1 - h, 1.25);
+        pts.push({ x, y: b[l] - a[l] * h });
+      }
+      ridges.push({
+        pts, peaks, base: b[l], amp: a[l],
+        fill: ['#2a3856', '#101a30', '#05070e'][l],
+        alpha: [.58, .82, 1][l],
+        par: [0.014, 0.032, 0.06][l],
+        glow: [0.26, 0.30, 0.36][l],
+      });
+    }
+  }
+
+  function buildParticles() {
+    rain = []; snow = []; dust = []; hail = []; windP = [];
+    for (let i = 0; i < 190; i++) rain.push({ x: rnd(0, 1), y: rnd(0, 1), l: rnd(10, 26), s: rnd(0.55, 1.15), a: rnd(.2, .55) });
+    for (let i = 0; i < 150; i++) snow.push({ x: rnd(0, 1), y: rnd(0, 1), r: rnd(1, 3.2), dx: rnd(-.03, .03), s: rnd(.03, .1), p: rnd(0, 6.28) });
+    for (let i = 0; i < 80; i++) dust.push({ x: rnd(0, 1), y: rnd(.45, 1), r: rnd(.6, 2.2), s: rnd(.02, .08), p: rnd(0, 6.28), a: rnd(.15, .4) });
+    for (let i = 0; i < 70; i++) hail.push({ x: rnd(0, 1), y: rnd(0, 1), l: rnd(4, 10), s: rnd(.8, 1.3), a: rnd(.2, .5) });
+    for (let i = 0; i < 42; i++) windP.push({ x: rnd(0, 1), y: rnd(.2, .9), l: rnd(30, 110), s: rnd(.4, 1), a: rnd(.05, .18) });
+  }
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    cv.width = Math.round(W * DPR);
+    cv.height = Math.round(H * DPR);
+    cv.style.width = W + 'px';
+    cv.style.height = H + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    buildStars();
+    buildRidges();
+    buildParticles();
+  }
+
+  function reset() {
+    buildRidges();
+    buildParticles();
+    visHour = S ? S.hour : 18.15;
+    lastRegion = '';
+    walkPhase = 0;
+    flash = 0;
+    reveal = 0;
+  }
+
+  function skyColors(h) {
+    for (let i = 0; i < SKY.length - 1; i++) {
+      const a = SKY[i], b = SKY[i + 1];
+      if (h >= a[0] && h <= b[0]) {
+        const t = (h - a[0]) / (b[0] - a[0] || 1);
+        return { top: mixc(a[1], b[1], t), mid: mixc(a[2], b[2], t), bot: mixc(a[3], b[3], t) };
+      }
+    }
+    return { top: SKY[0][1], mid: SKY[0][2], bot: SKY[0][3] };
+  }
+
+  function drawSky(h) {
+    const { top, mid, bot } = skyColors(h);
+    const g = ctx.createLinearGradient(0, 0, 0, H * 0.62);
+    g.addColorStop(0, rgb(top));
+    g.addColorStop(0.42, rgb(mid));
+    g.addColorStop(0.58, rgb(bot));
+    g.addColorStop(1, rgb(mixc(bot, [8, 10, 18], 0.55)));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H * 0.62);
+    ctx.fillStyle = '#04050a';
+    ctx.fillRect(0, H * 0.62, W, H * 0.38);
+
+    const weather = S ? S.weather : 'clear';
+    const tint = TINT[weather];
+    if (tint) { ctx.fillStyle = rgb(tint, tint[3]); ctx.fillRect(0, 0, W, H * 0.62); }
+
+    // 地平线暖光
+    const warm = ctx.createLinearGradient(0, H * 0.44, 0, H * 0.56);
+    warm.addColorStop(0, 'rgba(255,140,100,0)');
+    warm.addColorStop(0.55, `rgba(255,150,110,${h > 5 && h < 19 ? .18 : .04})`);
+    warm.addColorStop(1, 'rgba(255,140,100,0)');
+    ctx.fillStyle = warm;
+    ctx.fillRect(0, H * 0.44, W, H * 0.12);
+  }
+
+  function drawStars(h) {
+    let a = 0;
+    if (h < 5.4) a = clamp((5.4 - h) / 2.4, 0, 1);
+    else if (h > 19.4) a = clamp((h - 19.4) / 2.2, 0, 1);
+    if (a <= 0.01) return;
+    if (S) a *= ({ snow: .22, blizzard: .06, rain: .25, storm: .12, cloud: .5, fog: .18 }[S.weather] || 1);
+    if (a <= 0.01) return;
+    ctx.save();
+    for (const st of stars) {
+      const tw = 0.55 + 0.45 * Math.sin(time * st.sp + st.p);
+      ctx.fillStyle = `rgba(${210 + Math.sin(st.p) * 30 | 0},235,255,${a * tw * 0.9})`;
+      ctx.beginPath();
+      ctx.arc(st.x * W, st.y * H, st.r, 0, 7);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawSunMoon(h) {
+    const dim = S ? ({ storm: .1, blizzard: .12, rain: .42, snow: .6, fog: .38, sand: .5, cloud: .86 }[S.weather] || 1) : 1;
+    ctx.save();
+    ctx.globalAlpha = dim;
+    if (h > 5.4 && h < 18.5) {
+      const f = (h - 5.4) / 13.1;
+      const x = W * (0.14 + 0.72 * f);
+      const y = H * (0.60 - Math.sin(f * Math.PI) * 0.46);
+      const g = ctx.createRadialGradient(x, y, 0, x, y, Math.max(W, H) * 0.30);
+      g.addColorStop(0, 'rgba(255,238,208,.55)');
+      g.addColorStop(0.10, 'rgba(255,190,140,.22)');
+      g.addColorStop(1, 'rgba(255,150,120,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, Math.max(W, H) * 0.30, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,246,226,.92)';
+      ctx.beginPath(); ctx.arc(x, y, 16, 0, 7); ctx.fill();
+    } else {
+      const f = ((h + 24 - 18.5) % 24) / 11.0;
+      const x = W * (0.70 - 0.30 * f);
+      const y = H * (0.46 - Math.sin(clamp(f, 0, 1) * Math.PI) * 0.30);
+      const halo = ctx.createRadialGradient(x, y, 0, x, y, Math.max(W, H) * 0.18);
+      halo.addColorStop(0, 'rgba(190,225,255,.18)');
+      halo.addColorStop(0.35, 'rgba(160,205,255,.06)');
+      halo.addColorStop(1, 'rgba(160,200,255,0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath(); ctx.arc(x, y, Math.max(W, H) * 0.18, 0, 7); ctx.fill();
+      const disc = ctx.createRadialGradient(x - 4, y - 4, 0, x, y, 17);
+      disc.addColorStop(0, 'rgba(248,252,255,.98)');
+      disc.addColorStop(0.7, 'rgba(210,228,246,.9)');
+      disc.addColorStop(1, 'rgba(168,196,224,.75)');
+      ctx.fillStyle = disc;
+      ctx.beginPath(); ctx.arc(x, y, 17, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(150,180,210,.22)';
+      ctx.beginPath(); ctx.arc(x - 5, y + 4, 4.5, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + 6, y - 3, 3, 0, 7); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawAurora(h) {
+    const region = S ? regionOf(altAt(S.km)) : 'mtn';
+    if (h > 6 && h < 18) return;
+    if (region !== 'plateau' && region !== 'snow') return;
+    const a = (h < 6 ? clamp((6 - h) / 3, 0, 1) : clamp((h - 18) / 4, 0, 1)) * 0.22;
+    if (a <= 0) return;
+    ctx.save();
+    for (let k = 0; k < 3; k++) {
+      const grd = ctx.createLinearGradient(0, H * 0.1, 0, H * 0.42);
+      grd.addColorStop(0, `rgba(${80 + k * 40},255,235,0)`);
+      grd.addColorStop(0.5, `rgba(${90 + k * 30},255,220,${a})`);
+      grd.addColorStop(1, 'rgba(255,120,220,0)');
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.moveTo(0, H * 0.18);
+      for (let x = 0; x <= W; x += 18) {
+        const y = H * (0.16 + k * 0.045) + Math.sin(x * 0.004 + time * 0.4 + k) * H * 0.035 + Math.sin(x * 0.011 - time * 0.7) * H * 0.012;
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(W, H * 0.04); ctx.lineTo(0, H * 0.04);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawClouds(h) {
+    const a = h > 6 && h < 18 ? 0.20 : 0.10;
+    ctx.save();
+    for (let i = 0; i < 5; i++) {
+      const cx = ((time * (2 + i * 0.4) + i * 380) % (W + 500)) - 250;
+      const cy = H * (0.18 + i * 0.045);
+      const rx = 180 + i * 35, ry = 22 + i * 4;
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rx);
+      g.addColorStop(0, `rgba(190,205,225,${a})`);
+      g.addColorStop(1, 'rgba(190,205,225,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry * 2, 0, 0, 7); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawRidges(h) {
+    const region = S ? regionOf(altAt(S.km)) : 'mtn';
+    if (region !== lastRegion) { buildRidges(); lastRegion = region; }
+    const km = S ? S.km : 0;
+    const horizon = H * 0.535;
+    for (let l = 0; l < ridges.length; l++) {
+      const r = ridges[l];
+      const off = (km * r.par) % (W * 0.17);
+      ctx.save();
+      ctx.globalAlpha = r.alpha;
+      ctx.beginPath();
+      ctx.moveTo(-W * 0.2, H);
+      for (const p of r.pts) {
+        const x = p.x * W - off;
+        ctx.lineTo(x, p.y * H);
+      }
+      ctx.lineTo(W * 1.2, H);
+      ctx.closePath();
+      ctx.fillStyle = r.fill;
+      ctx.fill();
+      // ridge light
+      ctx.beginPath();
+      for (let i = 0; i < r.pts.length; i++) {
+        const p = r.pts[i];
+        const x = p.x * W - off, y = p.y * H;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = `rgba(120,190,235,${r.glow})`;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      // snow crest
+      const snowy = region === 'snow' || region === 'plateau' || (S ? altAt(S.km) > 3200 : false);
+      if (snowy) {
+        const top = r.base - r.amp * 0.74;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.shadowColor = 'rgba(180,230,255,.35)';
+        ctx.shadowBlur = 5;
+        for (let i = 1; i < r.pts.length; i++) {
+          const p0 = r.pts[i - 1], p1 = r.pts[i];
+          if (p0.y < top && p1.y < top) {
+            const t = clamp((top - Math.min(p0.y, p1.y)) / (r.amp * 0.26), 0, 1);
+            ctx.strokeStyle = `rgba(236,248,255,${(0.20 + 0.22 * t) * (l === 0 ? 0.65 : 1)})`;
+            ctx.lineWidth = (l === 0 ? 2 : 3) + (region === 'snow' ? 1 : 0);
+            ctx.beginPath();
+            ctx.moveTo(p0.x * W - off, p0.y * H);
+            ctx.lineTo(p1.x * W - off, p1.y * H);
+            ctx.stroke();
+          }
+        }
+        ctx.shadowBlur = 0;
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    // horizon fog
+    const g = ctx.createLinearGradient(0, horizon - H * 0.06, 0, horizon + H * 0.10);
+    g.addColorStop(0, 'rgba(120,160,190,0)');
+    g.addColorStop(0.45, `rgba(120,160,190,${S && (S.weather === 'fog' || S.weather === 'cloud') ? .20 : .10})`);
+    g.addColorStop(1, 'rgba(8,10,18,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, horizon - H * 0.06, W, H * 0.16);
+  }
+
+  function roadGeom() {
+    const horizon = H * 0.535;
+    return { horizon, cx: W * 0.5, topW: Math.max(12, W * 0.032), botW: W * 0.96 };
+  }
+
+  function drawRoad() {
+    const { horizon, cx, topW, botW } = roadGeom();
+    // ground
+    const g = ctx.createLinearGradient(0, horizon, 0, H);
+    g.addColorStop(0, '#101624');
+    g.addColorStop(0.35, '#0a0e18');
+    g.addColorStop(1, '#030409');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, horizon, W, H - horizon);
+
+    // ground glow at vanishing point
+    const hg = ctx.createRadialGradient(cx, horizon, 0, cx, horizon, W * 0.28);
+    hg.addColorStop(0, 'rgba(255,170,110,.14)');
+    hg.addColorStop(1, 'rgba(255,170,110,0)');
+    ctx.fillStyle = hg;
+    ctx.fillRect(0, horizon - H * 0.05, W, H * 0.2);
+
+    // contour rings
+    ctx.save();
+    ctx.strokeStyle = 'rgba(120,170,200,.07)';
+    ctx.lineWidth = 1;
+    for (let i = 1; i < 9; i++) {
+      const y = horizon + Math.pow(i / 9, 2.1) * (H - horizon);
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+    ctx.restore();
+
+    // distant village lights + chorten silhouette
+    ctx.save();
+    for (let i = 0; i < 7; i++) {
+      const x = W * ((i < 3 ? 0.05 + i * 0.055 : 0.80 + (i - 3) * 0.045)) + Math.sin(i * 4.1) * 6;
+      const y = horizon - 1.5 - (i % 3) * 1.6;
+      const a = 0.22 + 0.16 * (1 + Math.sin(time * 0.7 + i * 2.2));
+      const gl = ctx.createRadialGradient(x, y, 0, x, y, 9);
+      gl.addColorStop(0, `rgba(255,196,120,${a})`);
+      gl.addColorStop(1, 'rgba(255,196,120,0)');
+      ctx.fillStyle = gl;
+      ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fill();
+      ctx.fillStyle = `rgba(255,214,150,${a + .12})`;
+      ctx.fillRect(x - 1, y - 1, 2, 2);
+    }
+    const sx = W * 0.755;
+    ctx.fillStyle = 'rgba(5,7,13,.92)';
+    ctx.beginPath();
+    ctx.moveTo(sx - 10, horizon); ctx.lineTo(sx - 8, horizon - 17); ctx.lineTo(sx - 2.5, horizon - 20);
+    ctx.lineTo(sx - 2.5, horizon - 27); ctx.lineTo(sx + 2.5, horizon - 27); ctx.lineTo(sx + 2.5, horizon - 20);
+    ctx.lineTo(sx + 8, horizon - 17); ctx.lineTo(sx + 10, horizon); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,196,107,.5)';
+    ctx.fillRect(sx - 1.6, horizon - 15, 3.2, 5);
+    ctx.restore();
+
+    // distant trees on the plain
+    ctx.save();
+    const trees = [[.16, 1.7], [.22, 1.15], [.28, 2.0], [.34, 1.35], [.66, 1.5], [.71, 2.15], [.77, 1.25], [.88, 1.8], [.94, 1.3]];
+    for (const [fx, sc] of trees) {
+      const x = W * fx, y = horizon + 1, h = 13 * sc;
+      ctx.fillStyle = 'rgba(7,10,18,.85)';
+      ctx.beginPath();
+      ctx.moveTo(x - 3, y); ctx.lineTo(x - 3, y - h * 0.45); ctx.lineTo(x + 3, y - h * 0.45); ctx.lineTo(x + 3, y);
+      ctx.fill();
+      for (let k = 0; k < 3; k++) {
+        const cy = y - h * (0.32 + k * 0.27), w = (6.5 - k * 1.5) * sc;
+        ctx.beginPath();
+        ctx.moveTo(x, cy - h * 0.42); ctx.lineTo(x + w, cy); ctx.lineTo(x - w, cy);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // low scrub along the horizon
+    ctx.save();
+    for (let i = 0; i < 18; i++) {
+      const fx = (0.03 + i * 0.056 + ((i * 0.37) % 0.02)) % 1;
+      if (fx > 0.45 && fx < 0.55) continue;
+      const x = W * fx, y = horizon + 1;
+      const w = 6 + ((i * 5) % 10), hh = 3 + ((i * 3) % 5);
+      ctx.fillStyle = 'rgba(6,9,16,.82)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, w, hh, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // road
+    const rg = ctx.createLinearGradient(0, horizon, 0, H);
+    rg.addColorStop(0, '#1c2434');
+    rg.addColorStop(0.25, '#141b29');
+    rg.addColorStop(0.7, '#0c101b');
+    rg.addColorStop(1, '#06080f');
+    ctx.beginPath();
+    ctx.moveTo(cx - topW / 2, horizon);
+    ctx.lineTo(cx + topW / 2, horizon);
+    ctx.lineTo(cx + botW / 2, H);
+    ctx.lineTo(cx - botW / 2, H);
+    ctx.closePath();
+    ctx.fillStyle = rg;
+    ctx.fill();
+
+    // center soft light
+    const cg = ctx.createRadialGradient(cx, H * 0.82, 0, cx, H * 0.82, W * 0.22);
+    cg.addColorStop(0, 'rgba(255,190,120,.08)');
+    cg.addColorStop(1, 'rgba(255,190,120,0)');
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.moveTo(cx - topW / 2, horizon); ctx.lineTo(cx + topW / 2, horizon);
+    ctx.lineTo(cx + botW / 2, H); ctx.lineTo(cx - botW / 2, H); ctx.closePath();
+    ctx.fill();
+
+    // edges
+    ctx.save();
+    ctx.strokeStyle = 'rgba(102,240,255,.34)';
+    ctx.lineWidth = 1.1;
+    ctx.shadowColor = 'rgba(102,240,255,.45)';
+    ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.moveTo(cx - topW / 2, horizon); ctx.lineTo(cx - botW / 2, H); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + topW / 2, horizon); ctx.lineTo(cx + botW / 2, H); ctx.stroke();
+    ctx.restore();
+
+    // center dashes
+    const phase = (S ? S.km / 26 : 0) % 1;
+    for (let i = 0; i < 15; i++) {
+      const t = (phase + i / 15) % 1;
+      const y = horizon + Math.pow(t, 2.25) * (H - horizon);
+      const y2 = horizon + Math.pow(Math.min(1, t + 0.022), 2.25) * (H - horizon);
+      const w = lerp(1.6, 15, t);
+      ctx.fillStyle = `rgba(255,196,107,${0.10 + t * 0.5})`;
+      ctx.fillRect(cx - w / 2, y, w, Math.max(2, y2 - y));
+    }
+
+    // kilometer posts
+    const postPhase = (S ? S.km / 10 : 0) % 1;
+    for (let i = 0; i < 6; i++) {
+      const t = (postPhase + i / 6) % 1;
+      if (t < 0.04) continue;
+      const y = horizon + Math.pow(t, 2.15) * (H - horizon);
+      const xoff = lerp(topW * 0.62, botW * 0.40, t);
+      const hgt = lerp(4, 34, t);
+      const lx = cx - xoff, rx = cx + xoff;
+      ctx.fillStyle = 'rgba(140,170,195,.35)';
+      ctx.fillRect(lx, y - hgt, Math.max(1, hgt * 0.06), hgt);
+      ctx.fillRect(rx, y - hgt, Math.max(1, hgt * 0.06), hgt);
+      const glow = ctx.createRadialGradient(lx, y - hgt, 0, lx, y - hgt, hgt * 0.4);
+      glow.addColorStop(0, 'rgba(102,240,255,.65)');
+      glow.addColorStop(1, 'rgba(102,240,255,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(lx, y - hgt, hgt * 0.4, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(rx, y - hgt, hgt * 0.4, 0, 7); ctx.fill();
+      if (t > 0.35) {
+        const num = Math.round((S ? S.km : 0) + (i * 10 + (1 - t) * 10));
+        ctx.font = `${Math.max(7, hgt * 0.22)}px ui-monospace, monospace`;
+        ctx.fillStyle = 'rgba(150,175,198,.34)';
+        ctx.textAlign = 'left';
+        ctx.fillText(num + '', lx + 5, y - hgt * 0.55);
+      }
+    }
+
+    // roadside rocks
+    for (let i = 0; i < 7; i++) {
+      const t = ((i * 0.17 + (S ? S.km / 120 : 0)) % 1);
+      const y = horizon + Math.pow(t, 2.2) * (H - horizon);
+      const x = cx + (i % 2 === 0 ? -1 : 1) * lerp(topW * 0.75, botW * 0.55, t) * (0.85 + 0.2 * Math.sin(i));
+      const sz = lerp(2, 22, t);
+      ctx.fillStyle = 'rgba(9,12,20,.92)';
+      ctx.beginPath();
+      ctx.moveTo(x - sz, y);
+      ctx.lineTo(x - sz * 0.35, y - sz * 0.72);
+      ctx.lineTo(x + sz * 0.55, y - sz * 0.55);
+      ctx.lineTo(x + sz, y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = `rgba(110,170,205,${0.06 + t * 0.10})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x - sz * 0.35, y - sz * 0.72);
+      ctx.lineTo(x + sz * 0.55, y - sz * 0.55);
+      ctx.stroke();
+    }
+  }
+
+  function drawForeground() {
+    ctx.save();
+    // foreground boulders
+    for (let i = 0; i < 4; i++) {
+      const x = W * (i % 2 ? 0.985 : 0.015) + (i % 2 ? -1 : 1) * (i * 9);
+      const y = H * (0.94 + (i % 2) * 0.05);
+      const sz = 34 + i * 9;
+      ctx.fillStyle = 'rgba(4,7,12,.95)';
+      ctx.beginPath();
+      ctx.moveTo(x - sz, y); ctx.lineTo(x - sz * 0.55, y - sz * 0.5);
+      ctx.lineTo(x + sz * 0.2, y - sz * 0.42); ctx.lineTo(x + sz, y);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(90,150,185,.12)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(x - sz * 0.55, y - sz * 0.5);
+      ctx.lineTo(x + sz * 0.2, y - sz * 0.42);
+      ctx.stroke();
+    }
+    // grass blades
+    for (let i = 0; i < 26; i++) {
+      const side = i % 2 ? 1 : -1;
+      const x = W * (0.5 + side * (0.34 + ((i * 0.137) % 0.16)));
+      const y = H * (0.86 + ((i * 0.211) % 0.15));
+      const h = 22 + ((i * 7) % 5) * 10;
+      const sway = Math.sin(time * 0.85 + i * 1.7) * 4;
+      ctx.strokeStyle = `rgba(34,50,66,${0.34 + (i % 3) * 0.09})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + sway * 0.5, y - h * 0.55, x + sway, y - h);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawFlags() {
+    const y0 = H * 0.295, y1 = H * 0.322, sag = H * 0.028;
+    const sx = -W * 0.02, ex = W * 1.02;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(210,230,245,.22)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i <= 40; i++) {
+      const t = i / 40;
+      const x = lerp(sx, ex, t);
+      const y = lerp(y0, y1, t) + Math.sin(t * Math.PI) * sag;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    const cols = ['#66f0ff', '#ff63d6', '#ffc46b', '#a8ff8f', '#eaf4ff'];
+    const n = 30;
+    for (let i = 0; i < n; i++) {
+      const t = 0.03 + (i / n) * 0.94;
+      const x = lerp(sx, ex, t);
+      const y = lerp(y0, y1, t) + Math.sin(t * Math.PI) * sag;
+      const w = 17 + 6 * Math.sin(i * 2.1), h = 12 + 5 * Math.sin(i * 1.3);
+      const wave = Math.sin(time * 2.2 + i * 0.7) * 0.18;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(-0.06 + wave);
+      ctx.fillStyle = cols[i % cols.length];
+      ctx.globalAlpha = 0.86;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(w, 0);
+      ctx.lineTo(w * 0.82, h);
+      ctx.lineTo(w * 0.1, h * 0.9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, w, 1.2);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawPerson(x, y, s, ph, coat = '#090d17') {
+    const swing = Math.sin(ph) * 10 * s;
+    const bob = Math.abs(Math.sin(ph)) * 2.6 * s;
+    const yy = y - bob;
+    // shadow
+    const sg = ctx.createRadialGradient(x, y, 0, x, y, 30 * s);
+    sg.addColorStop(0, 'rgba(0,0,0,.6)');
+    sg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = sg;
+    ctx.beginPath(); ctx.ellipse(x, y, 30 * s, 8 * s, 0, 0, 7); ctx.fill();
+
+    ctx.strokeStyle = coat;
+    ctx.lineWidth = 6 * s;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x - 4 * s, yy - 38 * s); ctx.lineTo(x - 4 * s + swing * 0.55, y - 2 * s); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + 4 * s, yy - 38 * s); ctx.lineTo(x + 4 * s - swing * 0.55, y - 2 * s); ctx.stroke();
+
+    // cloak
+    ctx.fillStyle = coat;
+    ctx.beginPath();
+    ctx.moveTo(x - 14 * s, yy - 82 * s);
+    ctx.lineTo(x + 13 * s, yy - 82 * s);
+    ctx.lineTo(x + 18 * s, yy - 34 * s);
+    ctx.lineTo(x - 16 * s, yy - 34 * s);
+    ctx.closePath();
+    ctx.fill();
+    // hood
+    ctx.beginPath();
+    ctx.arc(x, yy - 88 * s, 10 * s, 0, 7);
+    ctx.fill();
+    // backpack
+    ctx.fillStyle = '#121a28';
+    ctx.beginPath();
+    ctx.roundRect(x - 27 * s, yy - 76 * s, 15 * s, 32 * s, 3 * s);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,196,107,.5)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(x - 26 * s, yy - 70 * s); ctx.lineTo(x - 13 * s, yy - 66 * s);
+    ctx.stroke();
+    // rim light
+    ctx.strokeStyle = 'rgba(102,240,255,.8)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x + 13 * s, yy - 82 * s);
+    ctx.lineTo(x + 18 * s, yy - 34 * s);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(102,240,255,.45)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(x, yy - 88 * s, 10 * s, -0.9, 0.7);
+    ctx.stroke();
+    // staff
+    const handX = x + 15 * s, handY = yy - 58 * s;
+    const topX = x + 21 * s, topY = yy - 116 * s;
+    ctx.strokeStyle = 'rgba(190,210,225,.7)';
+    ctx.lineWidth = 1.8 * s;
+    ctx.beginPath(); ctx.moveTo(handX, handY); ctx.lineTo(topX, topY); ctx.stroke();
+    const orb = ctx.createRadialGradient(topX, topY, 0, topX, topY, 14 * s);
+    orb.addColorStop(0, 'rgba(255,246,214,.98)');
+    orb.addColorStop(0.3, 'rgba(255,196,120,.6)');
+    orb.addColorStop(1, 'rgba(255,150,80,0)');
+    ctx.fillStyle = orb;
+    ctx.beginPath(); ctx.arc(topX, topY, 14 * s, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,244,214,.95)';
+    ctx.beginPath(); ctx.arc(topX, topY, 3.2 * s, 0, 7); ctx.fill();
+  }
+
+  function drawPilgrim() {
+    if (!S) return;
+    const s = clamp(H / 760, 0.8, 1.45);
+    const x = W * 0.5, y = Math.min(H * 0.775, H - 205);
+    const mode = S.mode;
+    const ph = walkPhase;
+    ctx.save();
+    // warm pool of light under the walker
+    const pool = ctx.createRadialGradient(x, y - 20 * s, 0, x, y - 20 * s, 150 * s);
+    pool.addColorStop(0, 'rgba(255,176,110,.13)');
+    pool.addColorStop(0.55, 'rgba(255,150,90,.05)');
+    pool.addColorStop(1, 'rgba(255,150,90,0)');
+    ctx.fillStyle = pool;
+    ctx.beginPath(); ctx.ellipse(x, y - 30 * s, 140 * s, 90 * s, 0, 0, 7); ctx.fill();
+    if (mode === 'walk') {
+      drawPerson(x, y, s, ph);
+    } else if (mode === 'bike') {
+      drawBike(x, y, s, ph);
+    } else if (mode === 'horse') {
+      drawHorse(x, y, s, ph);
+    } else if (mode === 'ox') {
+      drawOx(x, y, s, ph);
+    } else if (mode === 'trike') {
+      drawTrike(x, y, s, ph);
+    } else if (mode === 'tractor') {
+      drawTractor(x, y, s, ph);
+    }
+    ctx.restore();
+  }
+
+  function drawBike(x, y, s, ph) {
+    const w = 19 * s;
+    ctx.strokeStyle = 'rgba(150,190,215,.55)';
+    ctx.lineWidth = 1.4 * s;
+    ctx.beginPath(); ctx.arc(x - 26 * s, y - 20 * s, w, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x + 26 * s, y - 20 * s, w, 0, 7); ctx.stroke();
+    ctx.strokeStyle = '#070a12';
+    ctx.lineWidth = 2.2 * s;
+    ctx.beginPath();
+    ctx.moveTo(x - 26 * s, y - 20 * s); ctx.lineTo(x - 2 * s, y - 44 * s); ctx.lineTo(x + 18 * s, y - 44 * s); ctx.lineTo(x + 26 * s, y - 20 * s);
+    ctx.moveTo(x - 2 * s, y - 44 * s); ctx.lineTo(x + 8 * s, y - 20 * s); ctx.lineTo(x + 26 * s, y - 20 * s);
+    ctx.stroke();
+    // rider
+    ctx.strokeStyle = '#070a12';
+    ctx.lineWidth = 4 * s;
+    ctx.beginPath(); ctx.moveTo(x - 2 * s, y - 44 * s); ctx.lineTo(x - 10 * s, y - 66 * s); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x - 10 * s, y - 66 * s); ctx.lineTo(x + 13 * s, y - 52 * s); ctx.stroke();
+    ctx.fillStyle = '#070a12';
+    ctx.beginPath(); ctx.arc(x - 12 * s, y - 72 * s, 7 * s, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(x - 18 * s, y - 76 * s, 10 * s, 18 * s, 3 * s); ctx.fill();
+    ctx.strokeStyle = 'rgba(102,240,255,.45)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x - 18 * s, y - 74 * s); ctx.lineTo(x - 12 * s, y - 58 * s); ctx.stroke();
+    // wheel glow
+    const g = ctx.createRadialGradient(x - 26 * s, y - 20 * s, 0, x - 26 * s, y - 20 * s, 26 * s);
+    g.addColorStop(0, 'rgba(102,240,255,.12)'); g.addColorStop(1, 'rgba(102,240,255,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x - 26 * s, y - 20 * s, 26 * s, 0, 7); ctx.fill();
+  }
+
+  function drawHorse(x, y, s, ph) {
+    const sw = Math.sin(ph) * 7 * s;
+    ctx.fillStyle = '#06080f';
+    // body
+    ctx.beginPath(); ctx.ellipse(x, y - 52 * s, 34 * s, 16 * s, 0, 0, 7); ctx.fill();
+    // neck/head
+    ctx.beginPath();
+    ctx.moveTo(x + 22 * s, y - 60 * s);
+    ctx.lineTo(x + 38 * s, y - 84 * s);
+    ctx.lineTo(x + 47 * s, y - 80 * s);
+    ctx.lineTo(x + 37 * s, y - 52 * s);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x + 45 * s, y - 84 * s, 8 * s, 4 * s, -0.5, 0, 7); ctx.fill();
+    // legs
+    ctx.strokeStyle = '#06080f'; ctx.lineWidth = 3.4 * s;
+    for (let i = 0; i < 4; i++) {
+      const lx = x - 22 * s + (i % 2) * 44 * s;
+      const off = (i < 2 ? sw : -sw);
+      ctx.beginPath(); ctx.moveTo(lx, y - 44 * s); ctx.lineTo(lx + off, y - 2 * s); ctx.stroke();
+    }
+    // tail
+    ctx.strokeStyle = 'rgba(120,150,180,.4)'; ctx.lineWidth = 2 * s;
+    ctx.beginPath(); ctx.moveTo(x - 34 * s, y - 58 * s); ctx.quadraticCurveTo(x - 44 * s, y - 38 * s, x - 42 * s, y - 16 * s); ctx.stroke();
+    // rider
+    ctx.fillStyle = '#070a12';
+    ctx.beginPath(); ctx.arc(x, y - 96 * s, 7 * s, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x - 7 * s, y - 86 * s); ctx.lineTo(x + 8 * s, y - 86 * s); ctx.lineTo(x + 5 * s, y - 66 * s); ctx.lineTo(x - 6 * s, y - 66 * s); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(102,240,255,.45)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x + 8 * s, y - 86 * s); ctx.lineTo(x + 5 * s, y - 66 * s); ctx.stroke();
+    // eye glow
+    ctx.fillStyle = 'rgba(255,196,107,.8)';
+    ctx.beginPath(); ctx.arc(x + 47 * s, y - 86 * s, 1.6 * s, 0, 7); ctx.fill();
+  }
+
+  function drawOx(x, y, s, ph) {
+    const sw = Math.sin(ph * 0.6) * 4 * s;
+    ctx.fillStyle = '#06080f';
+    ctx.beginPath(); ctx.ellipse(x - 2 * s, y - 54 * s, 36 * s, 19 * s, 0, 0, 7); ctx.fill();
+    // head
+    ctx.beginPath(); ctx.ellipse(x + 36 * s, y - 62 * s, 14 * s, 10 * s, 0, 0, 7); ctx.fill();
+    // horns
+    ctx.strokeStyle = 'rgba(210,225,240,.6)'; ctx.lineWidth = 2 * s;
+    ctx.beginPath(); ctx.moveTo(x + 32 * s, y - 70 * s); ctx.quadraticCurveTo(x + 24 * s, y - 84 * s, x + 34 * s, y - 88 * s); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + 40 * s, y - 70 * s); ctx.quadraticCurveTo(x + 50 * s, y - 84 * s, x + 42 * s, y - 88 * s); ctx.stroke();
+    // legs
+    ctx.strokeStyle = '#06080f'; ctx.lineWidth = 4 * s;
+    for (let i = 0; i < 4; i++) {
+      const lx = x - 24 * s + (i % 2) * 46 * s;
+      const off = (i < 2 ? sw : -sw);
+      ctx.beginPath(); ctx.moveTo(lx, y - 44 * s); ctx.lineTo(lx + off, y - 2 * s); ctx.stroke();
+    }
+    // cart
+    ctx.fillStyle = '#0a0e18';
+    ctx.fillRect(x - 74 * s, y - 70 * s, 44 * s, 34 * s);
+    ctx.strokeStyle = 'rgba(255,196,107,.35)'; ctx.lineWidth = 1;
+    ctx.strokeRect(x - 74 * s, y - 70 * s, 44 * s, 34 * s);
+    // wheels
+    ctx.strokeStyle = 'rgba(150,190,215,.5)';
+    ctx.beginPath(); ctx.arc(x - 66 * s, y - 16 * s, 15 * s, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x - 44 * s, y - 16 * s, 11 * s, 0, 7); ctx.stroke();
+    // driver
+    ctx.fillStyle = '#070a12';
+    ctx.beginPath(); ctx.arc(x - 58 * s, y - 84 * s, 6 * s, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x - 64 * s, y - 76 * s); ctx.lineTo(x - 52 * s, y - 76 * s); ctx.lineTo(x - 50 * s, y - 58 * s); ctx.lineTo(x - 66 * s, y - 58 * s); ctx.closePath(); ctx.fill();
+  }
+
+  function drawTrike(x, y, s, ph) {
+    ctx.strokeStyle = 'rgba(150,190,215,.5)'; ctx.lineWidth = 1.3 * s;
+    ctx.beginPath(); ctx.arc(x - 32 * s, y - 18 * s, 15 * s, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x + 34 * s, y - 18 * s, 15 * s, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x + 2 * s, y - 12 * s, 9 * s, 0, 7); ctx.stroke();
+    ctx.fillStyle = '#0a0e18';
+    ctx.beginPath(); ctx.roundRect(x - 30 * s, y - 74 * s, 60 * s, 34 * s, 3 * s); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,99,214,.28)'; ctx.lineWidth = 1; ctx.strokeRect(x - 30 * s, y - 74 * s, 60 * s, 34 * s);
+    // rider
+    ctx.fillStyle = '#070a12';
+    ctx.beginPath(); ctx.arc(x - 8 * s, y - 88 * s, 7 * s, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x - 15 * s, y - 80 * s); ctx.lineTo(x + 2 * s, y - 80 * s); ctx.lineTo(x + 4 * s, y - 62 * s); ctx.lineTo(x - 13 * s, y - 62 * s); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(102,240,255,.4)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x + 2 * s, y - 80 * s); ctx.lineTo(x + 4 * s, y - 62 * s); ctx.stroke();
+  }
+
+  function drawTractor(x, y, s, ph) {
+    ctx.strokeStyle = '#070a12';
+    ctx.lineWidth = 6 * s;
+    ctx.beginPath(); ctx.arc(x - 26 * s, y - 22 * s, 22 * s, 0, 7); ctx.stroke();
+    ctx.lineWidth = 3.4 * s;
+    ctx.beginPath(); ctx.arc(x + 32 * s, y - 14 * s, 12 * s, 0, 7); ctx.stroke();
+    ctx.fillStyle = '#0a0e18';
+    ctx.beginPath(); ctx.roundRect(x - 30 * s, y - 66 * s, 58 * s, 32 * s, 2 * s); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(x - 4 * s, y - 92 * s, 26 * s, 30 * s, 2 * s); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,196,107,.3)'; ctx.lineWidth = 1;
+    ctx.strokeRect(x - 4 * s, y - 92 * s, 26 * s, 30 * s);
+    // driver
+    ctx.fillStyle = '#070a12';
+    ctx.beginPath(); ctx.arc(x + 8 * s, y - 80 * s, 6 * s, 0, 7); ctx.fill();
+    // exhaust
+    ctx.strokeStyle = 'rgba(180,200,215,.3)'; ctx.lineWidth = 2 * s;
+    ctx.beginPath(); ctx.moveTo(x + 26 * s, y - 88 * s); ctx.lineTo(x + 26 * s, y - 110 * s); ctx.stroke();
+    // light
+    ctx.fillStyle = 'rgba(255,240,200,.8)';
+    ctx.beginPath(); ctx.arc(x + 36 * s, y - 60 * s, 2.4 * s, 0, 7); ctx.fill();
+  }
+
+  function drawNpc() {
+    if (!S || !S.npc) return;
+    const npc = S.npc;
+    const s = clamp(H / 900, 0.62, 1.2);
+    const x = W * 0.735, y = H * 0.815;
+    const bob = Math.sin(time * 1.4) * 2 * s;
+    // aura
+    const g = ctx.createRadialGradient(x, y - 44 * s, 0, x, y - 44 * s, 54 * s);
+    g.addColorStop(0, 'rgba(255,196,107,.22)');
+    g.addColorStop(1, 'rgba(255,196,107,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y - 44 * s, 54 * s, 0, 7); ctx.fill();
+    // body
+    ctx.fillStyle = '#06080f';
+    ctx.beginPath();
+    ctx.moveTo(x - 11 * s, y - 72 * s + bob);
+    ctx.lineTo(x + 10 * s, y - 72 * s + bob);
+    ctx.lineTo(x + 15 * s, y + bob);
+    ctx.lineTo(x - 15 * s, y + bob);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y - 80 * s + bob, 8 * s, 0, 7); ctx.fill();
+    // lantern
+    const lx = x + 14 * s, ly = y - 50 * s + bob;
+    const lg = ctx.createRadialGradient(lx, ly, 0, lx, ly, 12 * s);
+    lg.addColorStop(0, 'rgba(255,230,170,.95)');
+    lg.addColorStop(1, 'rgba(255,180,90,0)');
+    ctx.fillStyle = lg;
+    ctx.beginPath(); ctx.arc(lx, ly, 12 * s, 0, 7); ctx.fill();
+    // label
+    ctx.font = `${Math.max(9, 11 * s)}px "Noto Serif SC", serif`;
+    ctx.fillStyle = 'rgba(255,220,160,.9)';
+    ctx.textAlign = 'center';
+    ctx.fillText('布施', x, y - 105 * s + bob);
+  }
+
+  function drawWeather(dt) {
+    if (!S) return;
+    const w = S.weather;
+    const rainOn = w === 'rain' || w === 'storm';
+    const snowOn = w === 'snow' || w === 'blizzard';
+    const sandOn = w === 'sand';
+    const hailOn = w === 'hail';
+    const windOn = w === 'wind' || w === 'blizzard' || w === 'storm';
+    if (rainOn) {
+      const n = w === 'storm' ? 190 : 110;
+      ctx.strokeStyle = `rgba(150,215,255,${w === 'storm' ? .5 : .3})`;
+      ctx.lineWidth = 1;
+      for (let i = 0; i < n; i++) {
+        const d = rain[i];
+        d.y += d.s * dt * (w === 'storm' ? 1.9 : 1.2);
+        if (d.y > 1) { d.y = -0.05; d.x = Math.random(); }
+        const x = d.x * W, y = d.y * H;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 2.5, y - d.l); ctx.stroke();
+      }
+    }
+    if (snowOn) {
+      const n = w === 'blizzard' ? 190 : 132;
+      for (let i = 0; i < n; i++) {
+        const d = snow[i];
+        d.y += d.s * dt * (w === 'blizzard' ? 2.6 : 1.1);
+        d.x += Math.sin(time * 0.6 + d.p) * 0.0007 + (w === 'blizzard' ? dt * 0.06 : 0);
+        if (d.y > 1) { d.y = -0.05; d.x = Math.random(); }
+        if (d.x > 1.05) d.x = -0.05;
+        ctx.fillStyle = `rgba(238,248,255,${0.62 + d.r * 0.06})`;
+        ctx.beginPath(); ctx.arc(d.x * W, d.y * H, d.r * (w === 'blizzard' ? 1.35 : 1.1), 0, 7); ctx.fill();
+      }
+    }
+    if (sandOn) {
+      for (let i = 0; i < 80; i++) {
+        const d = dust[i];
+        d.y -= d.s * dt; d.x += dt * 0.06;
+        if (d.y < 0.35) d.y = 1; if (d.x > 1) d.x = 0;
+        ctx.fillStyle = `rgba(200,160,110,${d.a})`;
+        ctx.beginPath(); ctx.arc(d.x * W, d.y * H, d.r, 0, 7); ctx.fill();
+      }
+    }
+    if (hailOn) {
+      ctx.strokeStyle = 'rgba(235,248,255,.55)';
+      ctx.lineWidth = 1.4;
+      for (let i = 0; i < 60; i++) {
+        const d = hail[i];
+        d.y += d.s * dt * 2.6;
+        if (d.y > 1) { d.y = 0; d.x = Math.random(); }
+        const x = d.x * W, y = d.y * H;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 5, y - d.l); ctx.stroke();
+      }
+    }
+    if (windOn) {
+      for (let i = 0; i < 42; i++) {
+        const d = windP[i];
+        d.x -= d.s * dt * 0.5;
+        if (d.x < -0.1) { d.x = 1.1; d.y = rnd(0.2, 0.9); }
+        ctx.strokeStyle = `rgba(200,225,245,${d.a})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(d.x * W, d.y * H); ctx.lineTo(d.x * W + d.l, d.y * H); ctx.stroke();
+      }
+    }
+    if (w === 'fog') {
+      for (let i = 0; i < 4; i++) {
+        const y = H * (0.42 + i * 0.1) + Math.sin(time * 0.4 + i) * 8;
+        const g = ctx.createLinearGradient(0, y - 40, 0, y + 40);
+        g.addColorStop(0, 'rgba(200,212,228,0)');
+        g.addColorStop(0.5, 'rgba(200,212,228,.16)');
+        g.addColorStop(1, 'rgba(200,212,228,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, y - 40, W, 80);
+      }
+    }
+  }
+
+  function drawReveal() {
+    if (reveal <= 0) return;
+    const a = clamp(reveal, 0, 1) * 0.9;
+    const horizon = H * 0.535;
+    const cx = W * 0.5;
+    const peakY = H * 0.25;
+    const g = ctx.createRadialGradient(cx, peakY, 0, cx, peakY, W * 0.5);
+    g.addColorStop(0, `rgba(255,236,200,${a * 0.55})`);
+    g.addColorStop(0.35, `rgba(255,200,140,${a * 0.18})`);
+    g.addColorStop(1, 'rgba(255,160,100,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(cx, peakY, W * 0.5, 0, 7); ctx.fill();
+    ctx.fillStyle = `rgba(10,14,24,${a * 0.95})`;
+    ctx.beginPath();
+    ctx.moveTo(cx - W * 0.16, horizon + 10);
+    ctx.lineTo(cx - W * 0.04, peakY + H * 0.12);
+    ctx.lineTo(cx, peakY);
+    ctx.lineTo(cx + W * 0.05, peakY + H * 0.10);
+    ctx.lineTo(cx + W * 0.17, horizon + 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = `rgba(255,220,170,${a * 0.8})`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(cx - W * 0.04, peakY + H * 0.12);
+    ctx.lineTo(cx, peakY);
+    ctx.lineTo(cx + W * 0.05, peakY + H * 0.10);
+    ctx.stroke();
+    ctx.font = `${Math.max(12, W * 0.014)}px "Noto Serif SC", serif`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = `rgba(255,235,205,${a * 0.75})`;
+    ctx.fillText('冈仁波齐', cx, peakY - H * 0.035);
+  }
+
+  function render(dt) {
+    time += dt;
+    const targetHour = S ? S.hour : 18.15;
+    let dh = ((targetHour - visHour + 36) % 24) - 12;
+    visHour = (visHour + dh * Math.min(1, dt * 1.6) + 24) % 24;
+    walkPhase += dt * (S && S.traveling && !S.modal ? 4.4 * (S.settings.speed > 1 ? 1.3 : 1) : 0.9);
+
+    const h = visHour;
+    ctx.clearRect(0, 0, W, H);
+    drawSky(h);
+    drawStars(h);
+    drawSunMoon(h);
+    drawAurora(h);
+    drawClouds(h);
+    drawRidges(h);
+    drawRoad();
+    drawForeground();
+    drawFlags();
+    drawReveal();
+    drawPilgrim();
+    drawNpc();
+    drawWeather(dt);
+
+    if (flash > 0.01) {
+      ctx.fillStyle = `rgba(210,245,255,${flash * 0.28})`;
+      ctx.fillRect(0, 0, W, H);
+      flash *= Math.pow(0.12, dt);
+    }
+    if (reveal > 0) reveal = Math.max(0, reveal - dt * 0.16);
+  }
+
+  return {
+    init() { resize(); window.addEventListener('resize', resize); buildStars(); buildRidges(); buildParticles(); },
+    reset, render,
+    flash(n) { flash = Math.max(flash, n); if (n >= 0.9) reveal = 1; },
+    resize,
+  };
+})();
+
+function flashScene(n) { Scene.flash(n); }
+
+
+/* ============================================================
+   UI — HUD / 面板 / 弹窗 / 明信片 / 音景
+   ============================================================ */
+
+const Sound = (() => {
+  let ctx = null, master = null, windGain = null, windFilter = null, droneGain = null, enabled = false, started = false;
+  function init() {
+    if (ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    master = ctx.createGain();
+    master.gain.value = 0;
+    master.connect(ctx.destination);
+    // wind
+    const buf = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < ch.length; i++) { const w = Math.random() * 2 - 1; last = last * 0.96 + w * 0.04; ch[i] = last * 3.2; }
+    const src = ctx.createBufferSource();
+    src.buffer = buf; src.loop = true;
+    windFilter = ctx.createBiquadFilter();
+    windFilter.type = 'lowpass';
+    windFilter.frequency.value = 520;
+    windGain = ctx.createGain();
+    windGain.gain.value = 0.16;
+    src.connect(windFilter); windFilter.connect(windGain); windGain.connect(master);
+    src.start();
+    // lfo
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 0.13;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = 0.08;
+    lfo.connect(lfoGain); lfoGain.connect(windGain.gain);
+    lfo.start();
+    // drone
+    const d1 = ctx.createOscillator(); d1.type = 'sine'; d1.frequency.value = 110;
+    const d2 = ctx.createOscillator(); d2.type = 'sine'; d2.frequency.value = 164.8;
+    droneGain = ctx.createGain(); droneGain.gain.value = 0.05;
+    d1.connect(droneGain); d2.connect(droneGain); droneGain.connect(master);
+    d1.start(); d2.start();
+    started = true;
+  }
+  function setEnabled(on) {
+    enabled = on;
+    init();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') ctx.resume();
+    master.gain.setTargetAtTime(on ? 0.22 : 0, ctx.currentTime, 0.3);
+  }
+  function bell(freq = 660) {
+    if (!ctx || !enabled) return;
+    const t0 = ctx.currentTime;
+    [1, 2.01, 3.02, 4.7].forEach((mult, i) => {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.value = freq * mult;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, t0);
+      g.gain.linearRampToValueAtTime(0.11 / (i + 1), t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.8 + i * 0.2);
+      o.connect(g); g.connect(master);
+      o.start(t0); o.stop(t0 + 2.6);
+    });
+  }
+  function setWeather(id) {
+    if (!ctx || !windFilter) return;
+    const levels = { clear: 460, cloud: 500, rain: 620, storm: 900, wind: 1200, snow: 540, blizzard: 1100, sand: 800, hail: 760, fog: 420, cold: 500, heat: 440 };
+    const f = levels[id] || 520;
+    windFilter.frequency.setTargetAtTime(f, ctx.currentTime, 0.8);
+    windGain.gain.setTargetAtTime(id === 'storm' || id === 'blizzard' || id === 'wind' ? 0.30 : 0.16, ctx.currentTime, 0.8);
+    if (droneGain) droneGain.gain.setTargetAtTime(id === 'clear' ? 0.055 : 0.03, ctx.currentTime, 0.8);
+  }
+  function resume() { if (ctx && ctx.state === 'suspended') ctx.resume(); }
+  return { setEnabled, bell, setWeather, resume, get ctx() { return ctx; } };
+})();
+
+const UI = {
+  soundOn: true,
+  drawer: null,
+  drawerTab: 'items',
+  codexTab: 'npc',
+  helpOpen: false,
+  hudAcc: 0,
+  railAcc: 0,
+
+  /* ---------- base ---------- */
+  init() {
+    const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+    bind('btnTravel', () => { if (S) { Sound.resume(); toggleTravel(); } });
+    bind('btnMode', () => this.openDrawer('mount'));
+    bind('btnBag', () => this.openDrawer('bag'));
+    bind('btnCodex', () => this.openDrawer('codex'));
+    bind('btnShare', () => this.openDrawer('share'));
+    bind('btnHelp', () => this.showHelp());
+    bind('btnSound', () => {
+      this.soundOn = !this.soundOn;
+      if (S) S.settings.sound = this.soundOn;
+      document.getElementById('btnSound').classList.toggle('off', !this.soundOn);
+      Sound.setEnabled(this.soundOn);
+      if (this.soundOn) Sound.bell(520);
+      this.saveSoon();
+    });
+    bind('btnAlms', () => {
+      if (!S) return;
+      if (S.modal && S.modal.kind === 'npc') return;
+      if (S.modal) return;
+      this.toast('布施', `你有 ${Math.floor(S.alms)} 布施值 · 路上遇见人时，会停下来问你`, 'mag');
+    });
+    $$('#speedSeg button').forEach(b => {
+      b.onclick = () => { if (S) { setSpeed(parseInt(b.dataset.speed, 10)); Sound.resume(); } };
+    });
+    document.addEventListener('keydown', e => {
+      if (e.code === 'Space') { e.preventDefault(); if (S && !this.helpOpen) { Sound.resume(); toggleTravel(); } }
+      if (e.key === 'Escape') {
+        if (this.drawer) { this.closeDrawer(); return; }
+        if (this.helpOpen) { this.closeHelp(); return; }
+        if (S && S.modal && S.modal.kind === 'result') finishModal();
+      }
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (!S) return;
+      if (document.hidden) {
+        if (S.traveling) { S.autoPaused = true; S.traveling = false; save(); this.updateTravelButton(); }
+      } else {
+        if (S.autoPaused) {
+          S.autoPaused = false;
+          this.toast('行脚暂停', `你停在 ${fmt0(S.km)} 公里处 · ${regionName()}，风也停了`, 'amber');
+        }
+      }
+    });
+    window.addEventListener('beforeunload', () => { if (S) save(); });
+    setInterval(() => { if (S && !window.__DEMO) save(); }, 15000);
+  },
+
+  saveSoon() { if (S) save(); },
+
+  tick(dt) {
+    if (!S) return;
+    this.hudAcc += dt; this.railAcc += dt;
+    if (this.hudAcc > 0.12) { this.hudAcc = 0; this.renderHUD(); }
+    if (this.railAcc > 0.3) { this.railAcc = 0; this.renderRail(); }
+  },
+
+  renderAll() {
+    this.renderHUD();
+    this.renderLog();
+    this.renderRail();
+    this.updateTravelButton();
+    this.updateSpeed();
+  },
+
+  renderHUD() {
+    if (!S) {
+      $('#odoKm').textContent = '0.0';
+      $('#odoSub').textContent = '尚未启程';
+      return;
+    }
+    $('#odoKm').textContent = fmt1(S.km);
+    $('#odoSub').textContent = `${remainingText()} · ${regionName()}`;
+    $('#almsVal').textContent = fmt0(S.alms);
+    $('#blessVal').textContent = fmt0(S.blessing);
+    const wx = WEATHERS[S.weather];
+    $('#wxName').textContent = wx.name;
+    $('#wxMeta').textContent = `${fmt0(altAt(S.km))}m · ${regionName()}`;
+    $('#modeName').textContent = MODES[S.mode].name;
+    $('#modeMeta').textContent = `${fmt1(currentDailyKm())} km/日`;
+    document.title = `朝圣者之路 · ${fmt1(S.km)} km`;
+  },
+
+  renderLog() {
+    const el = $('#logFeed');
+    if (!el || !S) return;
+    const items = S.log.slice(-4).reverse();
+    el.innerHTML = items.map(l => `<div class="log-item"><em>D${l.t}</em><span>${l.text}</span></div>`).join('');
+  },
+
+  renderRail() {
+    if (!S || !R) return;
+    const pct = clamp(S.km / S.totalKm, 0, 1) * 100;
+    $('#railPct').textContent = pct.toFixed(1) + '%';
+    $('#railFill').style.height = pct + '%';
+    $('#railNow').style.top = pct + '%';
+    const next = R.waypoints.find(w => w.km > S.km + 1) || R.waypoints[R.waypoints.length - 1];
+    const left = Math.max(0, next.km - S.km);
+    $('#railNext').innerHTML = `<b>${next.name}</b>${fmt0(left)} km · ${fmt0(next.alt)} m`;
+    const dots = R.waypoints.map((w, i) => {
+      const p = clamp(w.km / S.totalKm, 0, 1) * 100;
+      const done = S.km >= w.km;
+      const showLabel = w.type === 'dest' || w.type === 'start';
+      return `<div class="rail-dot ${done ? 'done' : ''}" style="top:${p}%">${showLabel ? `<span>${w.name}</span>` : ''}</div>`;
+    }).join('');
+    $('#railDots').innerHTML = dots;
+  },
+
+  updateTravelButton() {
+    const btn = $('#btnTravel');
+    if (!btn) return;
+    const label = $('#travelLabel'), hint = $('#travelHint');
+    if (!S) { label.textContent = '开始行走'; hint.textContent = 'SPACE · 空格'; btn.classList.remove('walking'); btn.disabled = true; return; }
+    btn.disabled = !!S.modal;
+    if (S.finished) { label.textContent = '已抵达 · 冈仁波齐'; hint.textContent = '你到了'; btn.classList.remove('walking'); return; }
+    if (S.traveling) { label.textContent = '行脚中'; hint.textContent = '点按暂停 · SPACE'; btn.classList.add('walking'); }
+    else { label.textContent = S.km > 0 ? '继续行走' : '开始行走'; hint.textContent = 'SPACE · 空格'; btn.classList.remove('walking'); }
+  },
+
+  updateSpeed() {
+    if (!S) return;
+    $$('#speedSeg button').forEach(b => b.classList.toggle('on', parseInt(b.dataset.speed, 10) === S.settings.speed));
+  },
+
+  toast(title, body, tone = '') {
+    const root = $('#toastRoot');
+    if (!root) return;
+    const el = document.createElement('div');
+    el.className = 'toast ' + tone;
+    el.innerHTML = `<em>${title}</em><span>${body}</span>`;
+    root.appendChild(el);
+    while (root.children.length > 3) root.removeChild(root.firstChild);
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 420); }, 3600);
+    if (tone === 'mag' || tone === 'amber') Sound.bell(tone === 'amber' ? 720 : 620);
+  },
+
+  /* ---------- intro ---------- */
+  showIntro() {
+    const intro = $('#intro');
+    document.body.classList.add('intro-open');
+    intro.classList.remove('hide');
+    intro.style.visibility = 'visible';
+    intro.style.display = 'flex';
+    if (S && !S.finished) this.renderResume();
+    else this.showIntroWelcome();
+  },
+
+  setIntro(html) {
+    const intro = $('#intro');
+    document.body.classList.add('intro-open');
+    intro.classList.remove('hide');
+    intro.style.display = 'flex';
+    intro.style.visibility = 'visible';
+    $('#intro').innerHTML = `<div class="intro-inner">${html}</div>`;
+  },
+
+  showIntroWelcome() {
+    this.setIntro(`
+      <div class="intro-kicker">2026 · 数字朝圣元年</div>
+      <h1 class="title">朝圣者之路</h1>
+      <div class="title-en">C Y B E R &nbsp; P I L G R I M A G E</div>
+      <p class="lede">从你此刻所在的城市出发，徒步，或换一匹马、一辆牛车、一辆自行车、一辆三轮车、一台拖拉机，走过 <strong>几千公里的沉默</strong>，去世界的中心，看一眼那座从未被登顶的山。</p>
+      <div class="intro-quote">「神山不动，众生往之。」</div>
+      <div class="intro-actions">
+        <button class="btn-primary" id="introStart">开始朝圣</button>
+        <button class="btn-ghost" id="introRules">先看看规则</button>
+      </div>
+      <div class="intro-foot">一分钟 = 一天路 · 退出即暂停 · 永远不会失败</div>
+    `);
+    $('#introStart').onclick = () => this.showStartFlow();
+    $('#introRules').onclick = () => this.showHelp();
+  },
+
+  renderResume() {
+    const left = Math.max(0, S.totalKm - S.km);
+    this.setIntro(`
+      <div class="intro-kicker">行脚未断 · PAUSED ON THE ROAD</div>
+      <h1 class="title" style="font-size:clamp(30px,5.4vw,56px)">路还停在那里</h1>
+      <div class="title-en">${S.start.name} → ${CFG.DEST.name}</div>
+      <p class="lede">你从 <strong>${S.start.prov ? S.start.prov + ' · ' : ''}${S.start.name}</strong> 出发，已经走了 <strong>${fmt1(S.km)} 公里</strong>，第 ${S.day} 天。你退出的时候，风也停了；你回来，它才继续吹。</p>
+      <div class="route-card">
+        <div class="route-row"><span>当前位置</span><b>${fmt1(S.km)} km <em>${regionName()} · 海拔 ${fmt0(altAt(S.km))} m</em></b></div>
+        <div class="route-row"><span>距 ${CFG.DEST.name}</span><b class="hl">${fmt0(left)} km</b></div>
+        <div class="route-row"><span>布施 / 福报</span><b>${fmt0(S.alms)} <em>布施值</em> · ${fmt0(S.blessing)} <em>福报</em></b></div>
+        <div class="route-row"><span>行进方式</span><b>${MODES[S.mode].name} <em>${fmt1(currentDailyKm())} km/日</em></b></div>
+      </div>
+      <div class="intro-actions">
+        <button class="btn-primary" id="introResume">继续行脚</button>
+        <button class="btn-ghost" id="introNew">放弃这次，重新出发</button>
+      </div>
+      <div class="intro-foot">你的行囊、图鉴与布施都还在</div>
+    `);
+    $('#introResume').onclick = () => { Sound.setEnabled(this.soundOn); resumeGame(); };
+    $('#introNew').onclick = () => this.showResetConfirm();
+  },
+
+  showResetConfirm() {
+    this.setIntro(`
+      <div class="intro-kicker">重新出发 · NEW JOURNEY</div>
+      <h1 class="title" style="font-size:clamp(28px,5vw,48px)">把这一程留在山上？</h1>
+      <p class="lede">重新出发会清空这一次的行脚记录、行囊与图鉴。你已经走的 ${fmt0(S.km)} 公里，会变成一段没有存档的路。</p>
+      <div class="intro-actions">
+        <button class="btn-primary" id="introBack">不，回去继续走</button>
+        <button class="btn-ghost" id="introReally">我想好了，重新开始</button>
+      </div>
+    `);
+    $('#introBack').onclick = () => this.renderResume();
+    $('#introReally').onclick = () => { clearSave(); S = null; R = null; this.showStartFlow(); };
+  },
+
+  showStartFlow() {
+    this.setIntro(`
+      <div class="intro-kicker">定位 · LOCATING</div>
+      <div class="locating">
+        <div class="spinner"></div>
+        <p>正在读取你所在的位置…</p>
+        <p style="color:var(--dim2);font-size:9px">如果浏览器询问定位权限，请允许。也可以手动选择起点。</p>
+        <button class="btn-ghost" id="introManual">手动选择起点</button>
+      </div>
+    `);
+    $('#introManual').onclick = () => this.showCityPicker('手动选择你的起点');
+    let done = false;
+    const fallback = (msg) => { if (done) return; done = true; this.showCityPicker(msg); };
+    if (!navigator.geolocation) { fallback('这台设备不支持定位，请手动选择起点'); return; }
+    const timer = setTimeout(() => fallback('定位超时，请手动选择起点'), 9000);
+    navigator.geolocation.getCurrentPosition(pos => {
+      if (done) return; done = true; clearTimeout(timer);
+      const lat = pos.coords.latitude, lon = pos.coords.longitude;
+      let place;
+      if (!insideChina(lat, lon)) {
+        const gw = nearestGateway(lat, lon);
+        place = { ...gw, overseas: true, realLat: lat, realLon: lon };
+      } else {
+        const c = nearestCity(lat, lon);
+        place = { name: c.name, prov: c.prov, lon: c.lon, lat: c.lat, alt: c.alt, overseas: false, realDist: c.d };
+      }
+      this.confirmStart(place, { lat, lon });
+    }, err => {
+      fallback('无法获取定位，请手动选择起点');
+    }, { timeout: 8000, maximumAge: 300000, enableHighAccuracy: false });
+  },
+
+  confirmStart(place, real) {
+    const km = hav(place.lat, place.lon, CFG.DEST.lat, CFG.DEST.lon);
+    const walkDays = Math.ceil(km / MODES.walk.kmDay);
+    const bikeDays = Math.ceil(km / MODES.bike.kmDay);
+    const tractorDays = Math.ceil(km / MODES.tractor.kmDay);
+    const realKm = real ? hav(real.lat, real.lon, place.lat, place.lon) : 0;
+    const note = place.overseas
+      ? `你的位置不在国境内，赛博朝圣将从最近的国门「${place.name}」开始。距离按大圆航线计算，实际公路里程会更长。`
+      : (place.realDist && place.realDist > 80 ? `你的位置已就近对齐到「${place.name}」，相距约 ${fmt0(place.realDist)} 公里。` : '距离按两点间大圆距离计算；真实公路里程会更长一些。');
+    this.setIntro(`
+      <div class="start-panel">
+        <div class="intro-kicker" style="margin-bottom:16px">起点确认 · YOUR ORIGIN</div>
+        <h2>从这里，走向冈仁波齐</h2>
+        <p class="sub">${place.prov ? place.prov + ' · ' : ''}${place.name}${place.overseas ? ' · 最近国门' : ''}${realKm ? ` · 你与此地相距 ${fmt0(realKm)} km` : ''}</p>
+        <div class="route-card">
+          <div class="route-row"><span>起点坐标</span><b>${place.lon.toFixed(2)}°E / ${place.lat.toFixed(2)}°N <em>海拔 ${fmt0(place.alt)} m</em></b></div>
+          <div class="route-row"><span>到 ${CFG.DEST.name}</span><b class="hl">${fmt0(km)} km</b></div>
+          <div class="route-row"><span>真实日程 · 徒步</span><b>${walkDays} 天 <em>约 ${Math.round(km / MODES.walk.kmDay * 10) / 10} 个游戏日</em></b></div>
+          <div class="route-row"><span>真实日程 · 自行车</span><b>${bikeDays} 天 <em>若一路顺风</em></b></div>
+          <div class="route-row"><span>真实日程 · 拖拉机</span><b>${tractorDays} 天 <em>如果你弄得到</em></b></div>
+          <div class="route-row"><span>赛博历法</span><b>1 分钟 = 1 天 <em>可切 2× / 4×</em></b></div>
+        </div>
+        <div class="start-note">${note}<br>路上会有风雪、泥石流、狗、断路，也会有温泉、同行者与神山。你不会失败，只会慢一点。</div>
+        <div class="start-actions">
+          <button class="btn-primary" id="beginBtn">在此启程</button>
+          <button class="btn-ghost" id="changeStart">换个起点</button>
+        </div>
+      </div>
+    `);
+    $('#beginBtn').onclick = () => { Sound.setEnabled(this.soundOn); begin(place); };
+    $('#changeStart').onclick = () => this.showCityPicker('重新选择你的起点');
+  },
+
+  showCityPicker(note) {
+    const sortByKailash = (a, b) => hav(a[3], a[2], CFG.DEST.lat, CFG.DEST.lon) - hav(b[3], b[2], CFG.DEST.lat, CFG.DEST.lon);
+    const cities = CITIES.slice().sort(sortByKailash);
+    this.setIntro(`
+      <div class="start-panel">
+        <div class="intro-kicker" style="margin-bottom:16px">选择起点 · YOUR ORIGIN</div>
+        <h2>你从哪座城市出发？</h2>
+        <p class="sub">${note || '选一个最接近你的城市。'}</p>
+        <div class="city-box">
+          <input class="city-search" id="citySearch" placeholder="搜索城市…">
+          <div class="city-list" id="cityList"></div>
+        </div>
+        <div class="start-actions">
+          <button class="btn-ghost" id="backLocate">试试自动定位</button>
+          <button class="btn-ghost" id="backWelcome">返回</button>
+        </div>
+      </div>
+    `);
+    const render = (q = '') => {
+      const list = cities.filter(c => !q || c[0].includes(q) || c[1].includes(q));
+      $('#cityList').innerHTML = list.map(c => {
+        const km = hav(c[3], c[2], CFG.DEST.lat, CFG.DEST.lon);
+        return `<button class="city-item" data-name="${c[0]}"><b>${c[0]}</b><span>${c[1]} · ${fmt0(km)} km</span></button>`;
+      }).join('') || '<div class="empty">没有找到这座城。试试别的写法。</div>';
+      $$('#cityList .city-item').forEach(b => {
+        b.onclick = () => {
+          const c = CITIES.find(x => x[0] === b.dataset.name);
+          this.confirmStart({ name: c[0], prov: c[1], lon: c[2], lat: c[3], alt: c[4], overseas: false });
+        };
+      });
+    };
+    render();
+    $('#citySearch').oninput = e => render(e.target.value.trim());
+    $('#backLocate').onclick = () => this.showStartFlow();
+    $('#backWelcome').onclick = () => this.showIntro();
+  },
+
+  hideIntro() {
+    const intro = $('#intro');
+    document.body.classList.remove('intro-open');
+    intro.classList.add('hide');
+    setTimeout(() => { if (intro.classList.contains('hide')) intro.style.display = 'none'; }, 750);
+  },
+
+  /* ---------- drawer ---------- */
+  openDrawer(kind) {
+    if (!S) return;
+    if (S.modal && S.modal.kind !== 'arrive') return;
+    this.drawer = kind;
+    if (kind === 'bag') this.drawerTab = 'items';
+    if (kind === 'codex') this.codexTab = 'npc';
+    this.renderDrawer();
+  },
+
+  closeDrawer() {
+    const w = document.getElementById('drawerWrap');
+    if (w) w.remove();
+    this.drawer = null;
+  },
+
+  renderDrawer() {
+    if (!this.drawer || !S) return;
+    let w = document.getElementById('drawerWrap');
+    if (!w) {
+      w = document.createElement('div');
+      w.id = 'drawerWrap'; w.className = 'drawer-wrap';
+      w.onclick = e => { if (e.target === w) this.closeDrawer(); };
+      document.body.appendChild(w);
+    }
+    const titles = { bag: ['行囊', 'INVENTORY'], mount: ['坐骑', 'MOUNTS'], codex: ['图鉴', 'CODEX'], journal: ['朝圣日记', 'JOURNAL'], share: ['明信片', 'POSTCARD'] };
+    const [h3, en] = titles[this.drawer] || ['行囊', 'INVENTORY'];
+    const body = this.drawer === 'bag' ? this.bagBody()
+      : this.drawer === 'mount' ? this.mountBody()
+      : this.drawer === 'codex' ? this.codexBody()
+      : this.drawer === 'journal' ? this.journalBody()
+      : this.shareBody();
+    w.innerHTML = `
+      <aside class="drawer" role="dialog" aria-label="${h3}">
+        <div class="drawer-head">
+          <div><h3>${h3}</h3><p>${en} · ${S.start.name} → ${CFG.DEST.name}</p></div>
+          <button class="drawer-close" id="drawerClose">×</button>
+        </div>
+        <div class="drawer-body">${body}</div>
+        <div class="drawer-foot">布施值 ${fmt0(S.alms)} · 福报 ${fmt0(S.blessing)} · 第 ${S.day} 天 · 退出后路会停在这里</div>
+      </aside>
+    `;
+    document.getElementById('drawerClose').onclick = () => this.closeDrawer();
+    this.bindDrawerBody();
+  },
+
+  bagBody() {
+    const owned = Object.values(ITEMS).filter(i => hasItem(i.id)).length;
+    const items = Object.values(ITEMS).map(it => {
+      const o = hasItem(it.id);
+      const ch = it.charges ? itemCharges(it.id) : 0;
+      const canBuy = S.blessing >= it.price;
+      const status = o ? (it.charges ? `剩 ${ch} 次` : '已结缘') : `价格 ${it.price}`;
+      return `<div class="item ${o ? 'owned' : ''}">
+        <div class="item-sigil">${it.sigil}</div>
+        <div class="item-main">
+          <div class="item-name">${it.name}<em>${it.charges ? 'CONSUMABLE' : 'PASSIVE'}</em></div>
+          <div class="item-desc">${it.desc}</div>
+        </div>
+        <div class="item-buy">
+          ${o ? `<span class="owned-mark">${status}</span>` : `<span class="price">${it.price}</span>`}
+          ${(!o || (it.charges && ch === 0)) ? `<button class="buy-btn" data-buy="${it.id}" ${canBuy ? '' : 'disabled'}>${o ? '补充' : '结缘'}</button>` : ''}
+        </div>
+      </div>`;
+    }).join('');
+    return `<div class="codex-count">行囊 ${owned} / ${Object.keys(ITEMS).length} · 福报 ${fmt0(S.blessing)}</div>
+      <div class="tabs"><button class="on">行囊</button><button id="tabMounts">坐骑</button></div>
+      <div class="item-list">${items}</div>`;
+  },
+
+  mountBody() {
+    const modes = Object.values(MODES).map(m => {
+      const o = S.modes[m.id];
+      const active = S.mode === m.id;
+      return `<div class="item ${active ? 'owned' : ''}">
+        <div class="item-sigil">${m.sigil}</div>
+        <div class="item-main">
+          <div class="item-name">${m.name}<em>${m.en}</em></div>
+          <div class="item-desc">${m.desc}<br>${m.kmDay} km/日 · 徒步布施率 ${(m.alms * 100).toFixed(0)}%</div>
+        </div>
+        <div class="item-buy">
+          ${o ? `<span class="owned-mark">${active ? '使用中' : '已结缘'}</span>
+                 ${active ? '' : `<button class="buy-btn" data-mode="${m.id}">换乘</button>`}`
+              : `<span class="price" style="color:var(--cyan)">${m.cost}</span><button class="buy-btn" style="border-color:var(--cyan-dim);color:var(--cyan)" data-buymode="${m.id}" ${S.alms >= m.cost ? '' : 'disabled'}>结缘</button>`}
+        </div>
+      </div>`;
+    }).join('');
+    return `<div class="codex-count">坐骑 ${Object.keys(S.modes).length} / ${Object.keys(MODES).length} · 布施值 ${fmt0(S.alms)}</div>
+      <div class="tabs"><button id="tabItems">行囊</button><button class="on">坐骑</button></div>
+      <div class="item-list">${modes}</div>
+      <div class="empty" style="text-align:left;padding:14px 2px">徒步时布施值增长最快；坐骑越快，路边的人越少。怎么走，是你的选择。</div>`;
+  },
+
+  bindDrawerBody() {
+    $$('[data-buy]').forEach(b => b.onclick = () => buyItem(b.dataset.buy));
+    $$('[data-buymode]').forEach(b => b.onclick = () => buyMode(b.dataset.buymode));
+    $$('[data-mode]').forEach(b => b.onclick = () => { setMode(b.dataset.mode); this.renderDrawer(); });
+    const tm = document.getElementById('tabMounts');
+    if (tm) tm.onclick = () => { this.drawer = 'mount'; this.renderDrawer(); };
+    const ti = document.getElementById('tabItems');
+    if (ti) ti.onclick = () => { this.drawer = 'bag'; this.renderDrawer(); };
+    $$('[data-codex]').forEach(b => b.onclick = () => { this.codexTab = b.dataset.codex; this.renderDrawer(); });
+    $$('[data-download]').forEach(b => b.onclick = () => this.downloadPostcard());
+    $$('[data-copy]').forEach(b => b.onclick = () => this.copyShare());
+    $$('[data-journal]').forEach(b => b.onclick = () => { this.drawer = 'journal'; this.renderDrawer(); });
+  },
+
+  codexBody() {
+    const tabs = [['npc', '路人'], ['weather', '天象'], ['site', '圣迹'], ['sutra', '经文']];
+    const tabHtml = tabs.map(([id, name]) => `<button data-codex="${id}" class="${this.codexTab === id ? 'on' : ''}">${name}</button>`).join('');
+    let content = '';
+    if (this.codexTab === 'npc') {
+      content = `<div class="codex-count">遇见 ${S.codex.npc.length} / ${NPCS.length}</div><div class="codex-grid">` +
+        NPCS.map(n => {
+          const on = S.codex.npc.includes(n.id);
+          return `<div class="codex-card ${on ? 'on' : 'locked'}"><div class="cx-seal">${on ? n.sigil : '？'}</div><h4>${on ? n.name : '未遇见'}</h4><p>${on ? n.line : '路上会遇到的。'}</p></div>`;
+        }).join('') + '</div>';
+    } else if (this.codexTab === 'weather') {
+      content = `<div class="codex-count">经历 ${S.codex.weather.length} / ${Object.keys(WEATHERS).length}</div><div class="codex-grid">` +
+        Object.values(WEATHERS).map(w => {
+          const on = S.codex.weather.includes(w.id);
+          return `<div class="codex-card ${on ? 'on' : 'locked'}"><div class="cx-seal">${on ? w.sigil : '？'}</div><h4>${on ? w.name : '未经历'}</h4><p>${on ? `行进速度 ${(w.speed * 100).toFixed(0)}%` + (w.counter ? ` · ${ITEMS[w.counter].name}可减免` : '') : '山里的天，说变就变。'}</p></div>`;
+        }).join('') + '</div>';
+    } else if (this.codexTab === 'site') {
+      const sites = S.codex.site.slice().reverse();
+      content = `<div class="codex-count">寻见 ${sites.length} 处圣迹</div>` + (sites.length ?
+        `<div class="codex-grid">${sites.map(n => `<div class="codex-card on"><div class="cx-seal">圣</div><h4>${n}</h4><p>你从这里走过，海拔与风都记得。</p></div>`).join('')}</div>`
+        : '<div class="empty">还没有遇见湖、寺、垭口与雪峰。<br>继续走，它们会在某个拐弯后出现。</div>');
+    } else {
+      content = `<div class="codex-count">经文 ${S.codex.sutra.length} / ${SUTRA.length}</div><div class="codex-grid">` +
+        SUTRA.map(s => {
+          const on = S.codex.sutra.includes(s.id);
+          return `<div class="codex-card ${on ? 'on' : 'locked'}"><div class="cx-seal">${on ? '经' : '？'}</div><h4>${on ? s.name : '残页'}</h4><p>${on ? s.line : '还在某块石头缝里。'}</p></div>`;
+        }).join('') + '</div>' +
+        (S.codex.sutra.length === SUTRA.length ? '<div class="result" style="margin-top:14px">九页经文已经集齐。你把它们按顺序排开，发现第一句和最后一句，说的是同一件事。</div>' : '');
+    }
+    return `<div class="tabs">${tabHtml}<button data-journal="1">日记</button></div>${content}`;
+  },
+
+  journalBody() {
+    const logs = S.log.slice().reverse();
+    const left = Math.max(0, S.totalKm - S.km);
+    const top = `<div class="journal-top">
+      <div class="jstat"><i>已走</i><b>${fmt0(S.km)}</b><em>km</em></div>
+      <div class="jstat"><i>剩余</i><b>${fmt0(left)}</b><em>km</em></div>
+      <div class="jstat"><i>第几天</i><b>${S.day}</b><em>天</em></div>
+    </div>`;
+    const items = logs.map(l => `<div class="jitem ${l.kind || ''}"><em>D${l.t}</em><span>${l.text}</span></div>`).join('');
+    return `<div class="codex-count">${logs.length} 条记录 · ${regionName()} · ${S.weather ? (WEATHERS[S.weather]?.name || '') : ''}</div>` + top +
+      (logs.length ? `<div class="journal-line">${items}</div>`
+        : '<div class="empty">日记还是空的。<br>走出去，第一行会自己出现。</div>');
+  },
+
+  shareBody() {
+    const url = this.makePostcard();
+    return `<div class="codex-count">${S.finished ? '你已抵达' : '走到这里，也值得一张明信片'} · ${fmt0(S.km)} km</div>
+      <img class="share-preview" src="${url}" alt="朝圣明信片">
+      <div class="share-actions">
+        <button class="btn-line" data-download="1">下载图片</button>
+        <button class="btn-line" data-copy="1">复制文案</button>
+      </div>
+      <div class="drawer-foot" style="padding:14px 0 0;border:0">分享时请保留右下角的路标。山不收费，路也不。</div>`;
+  },
+
+  makePostcard() {
+    const Wc = 1080, Hc = 1350;
+    const cv = document.createElement('canvas');
+    cv.width = Wc; cv.height = Hc;
+    const c = cv.getContext('2d');
+    const bg = c.createLinearGradient(0, 0, Wc * 0.2, Hc);
+    bg.addColorStop(0, '#070a14');
+    bg.addColorStop(0.55, '#0b1324');
+    bg.addColorStop(1, '#101a30');
+    c.fillStyle = bg; c.fillRect(0, 0, Wc, Hc);
+
+    const glow = c.createRadialGradient(Wc * 0.5, Hc * 0.28, 0, Wc * 0.5, Hc * 0.28, Wc * 0.7);
+    glow.addColorStop(0, 'rgba(102,240,255,.13)');
+    glow.addColorStop(0.5, 'rgba(102,240,255,.03)');
+    glow.addColorStop(1, 'rgba(102,240,255,0)');
+    c.fillStyle = glow; c.fillRect(0, 0, Wc, Hc);
+
+    // grid
+    c.strokeStyle = 'rgba(120,190,220,.055)';
+    c.lineWidth = 1;
+    for (let x = 60; x < Wc; x += 90) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, Hc); c.stroke(); }
+    for (let y = 120; y < Hc; y += 90) { c.beginPath(); c.moveTo(0, y); c.lineTo(Wc, y); c.stroke(); }
+
+    // mountains
+    c.save();
+    c.beginPath();
+    c.moveTo(0, Hc * 0.72);
+    const seed = mulberry32(77);
+    for (let x = 0; x <= Wc; x += 24) {
+      const y = Hc * 0.72 - (Math.sin(x * 0.006) * 40 + Math.sin(x * 0.017) * 22 + seed() * 12);
+      c.lineTo(x, y);
+    }
+    c.lineTo(Wc, Hc); c.lineTo(0, Hc);
+    c.closePath();
+    c.fillStyle = 'rgba(4,7,14,.72)';
+    c.fill();
+    c.restore();
+
+    // seal
+    c.save();
+    c.translate(Wc - 96, 108);
+    c.rotate(Math.PI / 4);
+    c.strokeStyle = 'rgba(102,240,255,.55)'; c.lineWidth = 1.4;
+    c.strokeRect(-34, -34, 68, 68);
+    c.restore();
+    c.fillStyle = 'rgba(102,240,255,.9)';
+    c.font = '600 34px "Noto Serif SC", "Songti SC", serif';
+    c.textAlign = 'center';
+    c.fillText('山', Wc - 96, 121);
+
+    c.textAlign = 'left';
+    c.fillStyle = '#f2f6fb';
+    c.font = '600 34px "Noto Serif SC", "Songti SC", serif';
+    c.fillText('朝 圣 者 之 路', 82, 128);
+    c.fillStyle = 'rgba(140,160,185,.75)';
+    c.font = '14px ui-monospace, monospace';
+    c.fillText('C Y B E R   P I L G R I M A G E', 84, 162);
+
+    // kicker
+    c.fillStyle = 'rgba(102,240,255,.85)';
+    c.font = '12px ui-monospace, monospace';
+    c.fillText(S.finished ? 'ARRIVED · 2026' : 'ON THE ROAD · 2026', 84, 226);
+
+    // huge numbers
+    c.fillStyle = '#f7fbff';
+    c.font = '600 96px ui-monospace, "SF Mono", monospace';
+    c.fillText(fmt1(S.km), 78, 350);
+    c.fillStyle = 'rgba(102,240,255,.8)';
+    c.font = '16px ui-monospace, monospace';
+    c.fillText('KILOMETERS', 84, 382);
+
+    c.fillStyle = 'rgba(230,238,248,.9)';
+    c.font = '500 26px "Noto Serif SC", "Songti SC", serif';
+    c.fillText(`从 ${S.start.prov ? S.start.prov + ' · ' : ''}${S.start.name} 出发，第 ${S.day} 天`, 84, 446);
+    c.fillStyle = 'rgba(160,175,196,.75)';
+    c.font = '18px "Noto Serif SC", "Songti SC", serif';
+    c.fillText(S.finished ? '已抵达冈仁波齐 · 海拔 4,670 米' : `距冈仁波齐 ${fmt0(Math.max(0, S.totalKm - S.km))} 公里 · 海拔 ${fmt0(altAt(S.km))} 米`, 84, 484);
+
+    // route line
+    const rx0 = 84, rx1 = Wc - 84, ry = 570;
+    c.strokeStyle = 'rgba(102,240,255,.22)'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(rx0, ry); c.lineTo(rx1, ry); c.stroke();
+    const prog = clamp(S.km / S.totalKm, 0, 1);
+    const px = rx0 + (rx1 - rx0) * prog;
+    c.strokeStyle = 'rgba(102,240,255,.85)'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(rx0, ry); c.lineTo(px, ry); c.stroke();
+    c.fillStyle = 'rgba(102,240,255,.4)';
+    c.beginPath(); c.arc(rx0, ry, 5, 0, 7); c.fill();
+    c.fillStyle = '#ff63d6';
+    c.beginPath(); c.arc(px, ry, 8, 0, 7); c.fill();
+    c.fillStyle = 'rgba(255,99,214,.25)';
+    c.beginPath(); c.arc(px, ry, 15, 0, 7); c.fill();
+    c.fillStyle = 'rgba(160,175,196,.7)';
+    c.font = '11px ui-monospace, monospace';
+    c.fillText(S.start.name, rx0 - 2, ry + 28);
+    c.textAlign = 'right';
+    c.fillText(CFG.DEST.name, rx1, ry + 28);
+
+    // stats
+    const stats = [
+      ['布施', fmt0(S.stats.given)],
+      ['福报', fmt0(S.blessing)],
+      ['已走日程', S.day + ' 天'],
+    ];
+    const sy = 680;
+    c.textAlign = 'left';
+    stats.forEach((s, i) => {
+      const x = 84 + i * 320;
+      c.fillStyle = 'rgba(240,246,255,.95)';
+      c.font = '600 42px ui-monospace, monospace';
+      c.fillText(s[1], x, sy);
+      c.fillStyle = 'rgba(130,150,178,.8)';
+      c.font = '13px "Noto Sans SC", sans-serif';
+      c.fillText(s[0], x, sy + 30);
+    });
+
+    // quote
+    const q = this.quoteForShare();
+    c.fillStyle = 'rgba(255,196,107,.9)';
+    c.font = '18px "Noto Serif SC", "Songti SC", serif';
+    c.fillText('「', 84, 820);
+    c.fillStyle = 'rgba(225,233,245,.92)';
+    c.font = '28px "Noto Serif SC", "Songti SC", serif';
+    const lines = this.wrap(c, q, 460);
+    lines.forEach((line, i) => c.fillText(line, 84, 862 + i * 46));
+    c.fillStyle = 'rgba(255,196,107,.9)';
+    c.fillText('」', 84 + 500, 862 + lines.length * 46 - 10);
+
+    // footer
+    c.strokeStyle = 'rgba(255,255,255,.1)';
+    c.beginPath(); c.moveTo(84, 1120); c.lineTo(Wc - 84, 1120); c.stroke();
+    c.fillStyle = 'rgba(150,168,192,.7)';
+    c.font = '14px "Noto Serif SC", serif';
+    c.fillText('神山不动，众生往之。', 84, 1166);
+    c.fillStyle = 'rgba(102,240,255,.55)';
+    c.font = '11px ui-monospace, monospace';
+    c.fillText('朝圣者之路 · CYBER PILGRIMAGE · ' + S.date, 84, 1196);
+    c.textAlign = 'right';
+    c.fillStyle = 'rgba(120,140,168,.5)';
+    c.fillText('p i l g r i m . r o a d', Wc - 84, 1196);
+
+    return cv.toDataURL('image/png');
+  },
+
+  wrap(c, text, maxW) {
+    const chars = Array.from(text);
+    const lines = [];
+    let line = '';
+    for (const ch of chars) {
+      const test = line + ch;
+      if (c.measureText(test).width > maxW && line) { lines.push(line); line = ch; }
+      else line = test;
+    }
+    if (line) lines.push(line);
+    return lines;
+  },
+
+  quoteForShare() {
+    if (S.finished) return '山没有顶峰，只有归途。';
+    if (S.codex.sutra.length) {
+      const s = SUTRA.find(x => x.id === S.codex.sutra[S.codex.sutra.length - 1]);
+      if (s) return s.line;
+    }
+    if (S.km < S.totalKm * 0.2) return '路远，但从第一步起，就已经在山里了。';
+    if (S.km < S.totalKm * 0.6) return '把风雪咽成灯火，把名字留在山下。';
+    return '知路远而不问归期。';
+  },
+
+  shareText() {
+    const left = Math.max(0, S.totalKm - S.km);
+    return `《朝圣者之路》· 赛博朝圣\n我从${S.start.name}出发，走到第 ${fmt1(S.km)} 公里，第 ${S.day} 天。\n布施 ${fmt0(S.stats.given)}，福报 ${fmt0(S.blessing)}，海拔 ${fmt0(altAt(S.km))} 米。\n距冈仁波齐还有 ${fmt0(left)} 公里。\n「${this.quoteForShare()}」`;
+  },
+
+  downloadPostcard() {
+    const url = this.makePostcard();
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `朝圣者之路-${S.start.name}-${Math.round(S.km)}km.png`;
+    document.body.appendChild(a); a.click(); a.remove();
+    this.toast('已生成', '明信片正在下载', 'cyan');
+  },
+
+  copyShare() {
+    const text = this.shareText();
+    const done = () => this.toast('已复制', '把它发给一个也在走路的人', 'cyan');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(() => this.fallbackCopy(text, done));
+    } else this.fallbackCopy(text, done);
+  },
+
+  fallbackCopy(text, done) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) { this.toast('复制失败', '可以长按图片保存', 'amber'); }
+    ta.remove();
+  },
+
+  /* ---------- modal ---------- */
+  renderModal() {
+    const root = $('#overlayRoot');
+    if (!root) return;
+    if (!S || !S.modal) { root.innerHTML = ''; this.updateTravelButton(); return; }
+    const m = S.modal;
+    if (m.kind === 'arrive') { root.innerHTML = this.arrivalHtml(); this.bindArrival(); return; }
+    const isResult = m.kind === 'result';
+    let art = '';
+    if (m.kind === 'npc') art = `<div class="modal-art"><div class="seal"><span>${S.npc ? S.npc.sigil : '人'}</span></div><div class="art-text">A STRANGER ON THE ROAD</div></div>`;
+    if (m.kind === 'event') art = `<div class="modal-art"><div class="seal"><span>${m.kicker.startsWith('无常') ? '无' : '喜'}</span></div><div class="art-text">${m.kicker.startsWith('无常') ? 'IMPERMANENCE' : 'A SMALL MIRACLE'}</div></div>`;
+    let choices = '';
+    if (!isResult) {
+      choices = `<div class="choices">${(m.choices || []).map((c, i) => {
+        const why = this.choiceBlocked(c);
+        const tags = (c.tags || []).map(t => `<span class="tag ${t.c}">${t.t}</span>`).join('');
+        return `<button class="choice" data-choice="${i}" ${why ? 'disabled' : ''}>
+          <span class="choice-num">0${i + 1}</span>
+          <span class="choice-main">
+            <span class="choice-label">${c.label}</span>
+            ${c.note ? `<span class="choice-note">${c.note}</span>` : ''}
+            <span class="choice-tags">${tags}${why ? `<span class="tag off">${why}</span>` : ''}</span>
+          </span>
+        </button>`;
+      }).join('')}</div>`;
+    }
+    const result = isResult ? `<div class="result">${m.body}
+        ${(m.rewards && m.rewards.length) ? `<div class="reward">${m.rewards.map(r => `<span>${r.label} <b>${r.v}</b></span>`).join('')}</div>` : ''}
+      </div>
+      <div class="modal-foot"><span class="modal-hint">路没有变短，也没有变长。</span><button class="btn-line" id="modalContinue">继续走</button></div>` : '';
+    root.innerHTML = `<div class="overlay" id="modalOverlay">
+      <div class="modal" role="dialog" aria-modal="true">
+        <div class="modal-kicker">${isResult ? '后来 · AFTERWARDS' : m.kicker}</div>
+        <h2 class="modal-title">${isResult ? (m.from || '后来') : m.title}</h2>
+        <div class="modal-body">${isResult ? '' : m.body}</div>
+        ${art}
+        ${choices}
+        ${result}
+        ${!isResult ? '<div class="modal-foot"><span class="modal-hint">你的选择不会让旅程失败，只会让路变得不一样。</span></div>' : ''}
+      </div>
+    </div>`;
+    if (!isResult) {
+      $$('[data-choice]').forEach(b => b.onclick = () => {
+        const c = m.choices[parseInt(b.dataset.choice, 10)];
+        applyChoice(c);
+      });
+    } else {
+      const btn = document.getElementById('modalContinue');
+      if (btn) btn.onclick = () => finishModal();
+    }
+    this.updateTravelButton();
+  },
+
+  choiceBlocked(c) {
+    if (c.usable === false) return '布施值不足';
+    if (c.req && !hasItem(c.req)) return '缺少' + ITEMS[c.req].name;
+    if (c.charges && itemCharges(c.req) <= 0) return ITEMS[c.req].name + '已用完';
+    if (c.cost && c.cost.alms && S.alms < c.cost.alms) return '布施值不足';
+    if (c.cost && c.cost.bless && S.blessing < c.cost.bless) return '福报不足';
+    return '';
+  },
+
+  arrivalHtml() {
+    const left = 0;
+    const d = arrivalInfo();
+    return `<div class="overlay" id="modalOverlay">
+      <div class="modal">
+        <div class="modal-kicker">抵达 · ARRIVED</div>
+        <h2 class="modal-title">你到了。</h2>
+        <div class="modal-body">海拔 4,670 米，风从四面来。那座山就在你面前，比你想象的更近，也比你想象的更沉默。<br><br>你走了 <strong>${fmt0(d.km)} 公里</strong>，用了 <strong>${d.days} 天</strong>。没有人给你发奖章，但山看见了。</div>
+        <div class="stat-grid">
+          <div class="stat-cell"><b>${fmt0(d.km)}</b><span>公里</span></div>
+          <div class="stat-cell"><b>${d.days}</b><span>天</span></div>
+          <div class="stat-cell"><b>${fmt0(d.given)}</b><span>布施</span></div>
+          <div class="stat-cell"><b>${fmt0(d.blessing)}</b><span>福报</span></div>
+          <div class="stat-cell"><b>${d.npc}</b><span>遇见的人</span></div>
+          <div class="stat-cell"><b>${d.sutra}/9</b><span>经文</span></div>
+        </div>
+        <div class="result" style="margin-top:16px">${this.quoteForShare()}<div class="reward"><span>徒步 <b>${fmt0(d.walkKm)} km</b></span><span>坐骑 <b>${fmt0(d.rideKm)} km</b></span><span>绕路 <b>${fmt0(d.extra)} km</b></span></div></div>
+        <div class="modal-foot" style="justify-content:flex-end;gap:10px">
+          <button class="btn-line" id="arrShare">生成明信片</button>
+          <button class="btn-line" id="arrRestart">重新出发</button>
+        </div>
+        <div class="modal-hint" style="margin-top:10px;text-align:right">你可以留在这里，也可以再走一次。山都不介意。</div>
+      </div>
+    </div>`;
+  },
+
+  bindArrival() {
+    const sh = document.getElementById('arrShare');
+    if (sh) sh.onclick = () => this.openDrawer('share');
+    const rs = document.getElementById('arrRestart');
+    if (rs) rs.onclick = () => {
+      if (this._restartArm) { this._restartArm = false; restartJourney(); this.renderModal(); }
+      else {
+        this._restartArm = true;
+        rs.textContent = '再点一次，确认重走';
+        rs.style.borderColor = 'rgba(255,107,107,.5)';
+        rs.style.color = '#ff9b9b';
+        setTimeout(() => { this._restartArm = false; if (rs.isConnected) { rs.textContent = '重新出发'; rs.style.borderColor = ''; rs.style.color = ''; } }, 4000);
+      }
+    };
+  },
+
+  showHelp() {
+    if (this.helpOpen) return;
+    if (S && S.modal) return;
+    this.helpOpen = true;
+    const root = $('#overlayRoot');
+    root.innerHTML = `<div class="overlay" id="helpOverlay">
+      <div class="modal">
+        <div class="modal-kicker">玩法 · HOW TO WALK</div>
+        <h2 class="modal-title">这条路，不会让你失败</h2>
+        <ul class="rule-list">
+          <li><b>一分钟 = 一天路。</b>游戏按真实距离与每日行程换算日程。徒步约 40 公里/天，坐骑更快，但布施值涨得更慢。</li>
+          <li><b>徒步积累布施值。</b>每走一公里，布施值 +1。遇见路边的人，停下来，布施一次，换回福报与一个故事。</li>
+          <li><b>福报换行囊。</b>斗篷、伞、暖炉、氧气、绳索、打狗棒……每件道具都对应一种路上的难。</li>
+          <li><b>风雪不会杀死你。</b>最坏的结果是休整、绕路、变慢。你会一直走下去。</li>
+          <li><b>退出即暂停。</b>关掉页面，路就停在原地；回来时，风才继续吹。没有离线收益，也没有倒计时。</li>
+          <li><b>坐骑是选择。</b>马、牛车、自行车、三轮车、拖拉机，各有各的速度与代价。没有最优解。</li>
+          <li><b>终点不是结束。</b>抵达冈仁波齐后，你可以生成一张明信片，或重新出发。图鉴会记住你遇见的一切。</li>
+        </ul>
+        <div class="modal-foot"><span class="modal-hint">神山不动，众生往之。</span><button class="btn-line" id="helpClose">知道了</button></div>
+      </div>
+    </div>`;
+    document.getElementById('helpClose').onclick = () => this.closeHelp();
+    const ov = document.getElementById('helpOverlay');
+    ov.onclick = e => { if (e.target === ov) this.closeHelp(); };
+  },
+
+  closeHelp() {
+    this.helpOpen = false;
+    const ov = document.getElementById('helpOverlay');
+    if (ov) ov.remove();
+  },
+};
+
+function toast(title, body, tone) {
+  UI.toast(title, body, tone);
+}
+
+
+/* ============================================================
+   BOOT — 启动 / 演示参数 / 主循环
+   ============================================================ */
+
+function setupDemo() {
+  const params = new URLSearchParams(location.search);
+  const demo = params.get('demo');
+  if (demo === null) return false;
+  window.__DEMO = true;
+  const cityName = demo === '1' ? '长沙' : demo;
+  const c = CITIES.find(x => x[0] === cityName) || CITIES.find(x => x[0] === '长沙');
+  const start = { name: c[0], prov: c[1], lon: c[2], lat: c[3], alt: c[4] };
+  R = buildRoute(start);
+  S = newState(start);
+  S.km = clamp(parseFloat(params.get('km') || '1260'), 0, R.totalKm - 200);
+  S.day = Math.max(1, Math.ceil(S.km / MODES.walk.kmDay));
+  S.date = addDaysISO(todayISO(), S.day - 1);
+  S.alms = 236; S.blessing = 188;
+  S.stats.walkKm = S.km * 0.92; S.stats.rideKm = S.km * 0.08;
+  S.stats.given = 168; S.stats.givenCount = 11;
+  S.items = { cloak: true, umbrella: true, stove: true, map: true, lamp: true };
+  S.itemCharges = { oxygen: 3 };
+  S.modes = { walk: true, bike: true, horse: true };
+  S.codex.npc = ['kneeler', 'oldwoman', 'blindman', 'student'];
+  S.codex.weather = ['clear', 'cloud', 'wind', 'snow', 'rain'];
+  S.codex.site = ['然乌湖', '米拉山', '布达拉宫'];
+  S.codex.sutra = ['s1', 's3', 's4'];
+  S.weather = params.get('wx') || 'clear';
+  S.hour = parseFloat(params.get('h') || '18.2');
+  S.settings.speed = parseInt(params.get('speed') || '1', 10);
+  S.traveling = params.get('walk') === '1';
+  S.titleIdx = TITLES.reduce((acc, t, i) => (S.km >= t[0] ? i : acc), 0);
+  S.log = [
+    { t: S.day - 1, text: '第 ' + (S.day - 1) + ' 天 · 晴 · 高原', kind: 'day' },
+    { t: S.day - 1, text: '经过 · 米拉山 · 5013m', kind: 'place' },
+    { t: S.day, text: '布施 25 · 转经的老阿妈', kind: 'npc' },
+    { t: S.day, text: '天象 · 大风', kind: 'day' },
+  ];
+  UI.hideIntro();
+  UI.renderAll();
+  Scene.reset();
+  const panel = params.get('panel');
+  if (panel) setTimeout(() => UI.openDrawer(panel), 300);
+  const evId = params.get('ev');
+  if (evId) {
+    const ev = EVENTS.find(e => e.id === evId);
+    if (ev) {
+      S.modal = {
+        kind: 'event', evId: ev.id, kicker: ev.kind === 'bad' ? '无常 · 路上的事' : '惊喜 · 路上的事',
+        title: ev.title, body: ev.body, wasTraveling: false,
+        choices: ev.choices.map(c => ({ ...c })),
+        after: () => { S.nextEventKm = S.km + rnd(58, 96); },
+      };
+      UI.renderModal();
+    }
+  }
+  const npcId = params.get('npc');
+  if (npcId) {
+    const npc = NPCS.find(n => n.id === npcId) || NPCS[0];
+    S.npc = npc;
+    S.modal = {
+      kind: 'npc', kicker: '路边 · 有人', title: npc.name, body: npc.line, wasTraveling: false,
+      choices: [
+        { label: `布施 ${npc.need} 布施值`, note: '他会记得你，你也会。', cost: { alms: npc.need }, act: () => giveAlms(npc) },
+        { label: '合十，继续走', note: '不布施也能走过去。', act: () => R('你把手掌合起来，点了点头。') },
+      ],
+      after: () => { S.npc = null; },
+    };
+    UI.renderModal();
+  }
+  return true;
+}
+
+function boot() {
+  Scene.init();
+  UI.init();
+
+  if (new URLSearchParams(location.search).get('fresh') === '1') clearSave();
+  const hadDemo = setupDemo();
+  if (!hadDemo) {
+    const saved = loadSave();
+    if (saved) {
+      S = saved;
+      UI.soundOn = S.settings.sound !== false;
+      const sb = document.getElementById('btnSound');
+      if (sb) sb.classList.toggle('off', !UI.soundOn);
+    } else {
+      UI.soundOn = true;
+    }
+    UI.showIntro();
+  }
+
+  document.addEventListener('pointerdown', () => {
+    if (UI.soundOn && (!S || S.settings.sound !== false)) Sound.setEnabled(true);
+  }, { once: true });
+
+  let last = performance.now();
+  let saveAcc = 0;
+  function loop(now) {
+    const dt = Math.min(0.35, Math.max(0, (now - last) / 1000));
+    last = now;
+    simTick(dt);
+    Scene.render(dt);
+    UI.tick(dt);
+    if (S && S.traveling) {
+      saveAcc += dt;
+      if (saveAcc > 22) { saveAcc = 0; save(); }
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+}
+
+boot();
+
+if (new URLSearchParams(location.search).get('debug') === '1') {
+  window.__pilgrim = {
+    get S() { return S; },
+    get R() { return R; },
+    begin, arrive, save,
+  };
+}
+
+})();
+</script>
+</body>
+</html>
